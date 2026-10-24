@@ -516,6 +516,51 @@ describe('Roadmap', () => {
     expect(container.querySelector('iframe')).not.toBeInTheDocument()
   })
 
+  it('toggles focus mode without replacing the viewport or resetting zoom', () => {
+    render(<FrontendRoadmap />)
+    const viewport = screen.getByRole('region', { name: 'Roadmap canvas' })
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    viewport.scrollTop = 200
+    viewport.scrollLeft = 120
+    fireEvent.click(screen.getByRole('button', { name: 'Maximize roadmap' }))
+    expect(
+      screen.getByRole('button', { name: 'Minimize roadmap' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'Roadmap canvas' })).toBe(
+      viewport,
+    )
+    expect(screen.getByLabelText('Zoom level')).toHaveTextContent('125%')
+    expect(viewport.scrollTop).toBe(200)
+    expect(viewport.scrollLeft).toBe(120)
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize roadmap' }))
+    expect(
+      screen.getByRole('button', { name: 'Maximize roadmap' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Maximize roadmap' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.getByRole('button', { name: 'Maximize roadmap' }),
+    ).toHaveFocus()
+  })
+
+  it('lets a node sheet handle Escape before minimizing the roadmap', async () => {
+    render(<FrontendRoadmap />)
+    fireEvent.click(screen.getByRole('button', { name: 'Maximize roadmap' }))
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    fireEvent.keyDown(sheet, { key: 'Escape', code: 'Escape' })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole('button', { name: 'Minimize roadmap' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.getByRole('button', { name: 'Maximize roadmap' }),
+    ).toBeVisible()
+  })
+
   it('zooms the roadmap within limits and resets to the default level', () => {
     render(<FrontendRoadmap />)
 

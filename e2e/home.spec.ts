@@ -5,6 +5,123 @@ import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
 
 for (const viewport of [
   { width: 1440, height: 900 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test(`maximizes the roadmap below the header at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/roadmaps/frontend')
+    await page.getByRole('button', { name: 'Start learning' }).click()
+    const canvas = page.getByRole('region', { name: 'Roadmap canvas' })
+    const panel = page.locator('[data-roadmap-maximized]')
+    const initialBounds = (await canvas.boundingBox())!
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await canvas.evaluate((element) => {
+      element.scrollLeft = 200
+      element.scrollTop = 400
+    })
+    const initialScroll = await canvas.evaluate((element) => ({
+      left: element.scrollLeft,
+      top: element.scrollTop,
+    }))
+    await page.getByRole('button', { name: 'Maximize roadmap' }).click()
+    const minimize = page.getByRole('button', { name: 'Minimize roadmap' })
+    await expect(minimize).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('h1')).toBeHidden()
+    await expect(page.locator('main a[href="/roadmaps"]')).toBeHidden()
+    await expect(
+      page.getByRole('button', { name: 'Reset progress' }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'DevRoadmap' }),
+    ).toBeVisible()
+    const expandedBounds = (await panel.boundingBox())!
+    const headerBounds = (await page.getByRole('banner').boundingBox())!
+    expect(expandedBounds.y).toBeCloseTo(
+      headerBounds.y + headerBounds.height,
+      1,
+    )
+    expect(expandedBounds.height).toBeCloseTo(
+      viewport.height - headerBounds.height,
+      1,
+    )
+    expect(expandedBounds.width).toBe(viewport.width)
+    expect((await canvas.boundingBox())!.height).toBeGreaterThan(
+      initialBounds.height,
+    )
+    await expect(page.getByLabel('Zoom level')).toHaveText('125%')
+    expect(
+      await canvas.evaluate((element) => ({
+        left: element.scrollLeft,
+        top: element.scrollTop,
+      })),
+    ).toEqual(initialScroll)
+
+    await minimize.click()
+    await expect(page.locator('h1')).toBeVisible()
+    expect((await canvas.boundingBox())!.height).toBeCloseTo(
+      initialBounds.height,
+      1,
+    )
+    expect(
+      await canvas.evaluate((element) => ({
+        left: element.scrollLeft,
+        top: element.scrollTop,
+      })),
+    ).toEqual(initialScroll)
+    await page.getByRole('button', { name: 'Maximize roadmap' }).click()
+    await page.screenshot({
+      path: testInfo.outputPath('maximized.png'),
+      animations: 'disabled',
+    })
+
+    await page.getByRole('button', { name: 'Toggle theme' }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+    await expect(minimize).toBeVisible()
+
+    await page.getByRole('button', { name: 'HTML', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: 'HTML', exact: true })
+    await sheet.getByRole('button', { name: 'Mark completed' }).click()
+    await expect(sheet.getByText('Completed', { exact: true })).toBeVisible()
+    await page.screenshot({
+      path: testInfo.outputPath('maximized-sheet.png'),
+      animations: 'disabled',
+    })
+    await sheet.getByRole('button', { name: 'Reset topic' }).click()
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Change topic progress?',
+    })
+    await expect(confirmation).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(confirmation).toBeHidden()
+    await expect(sheet).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(minimize).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(
+      page.getByRole('button', { name: 'Maximize roadmap' }),
+    ).toBeFocused()
+    await expect(page.locator('h1')).toBeVisible()
+    await expect(page.getByText('6% completed', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Zoom level')).toHaveText('125%')
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(viewport.width)
+    await page.screenshot({
+      path: testInfo.outputPath('restored.png'),
+      animations: 'disabled',
+    })
+  })
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
   { width: 320, height: 568 },
 ]) {
   for (const roadmap of roadmaps) {

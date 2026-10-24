@@ -1,7 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
-import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Maximize, Minimize, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import { cn } from 'cn'
 
 import { RoadmapNodeCard } from '@/components/roadmap/roadmap-node-card'
 import { Button } from '@/components/ui/button'
@@ -33,10 +34,37 @@ export function RoadmapCanvas({
   onNodeStatusChange: (id: string, status: NodeStatus) => void
 }) {
   const [zoom, setZoom] = useState(100)
+  const [maximized, setMaximized] = useState(false)
+  const maximizeButtonRef = useRef<HTMLButtonElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const anchorRef = useRef<{ x: number; y: number } | null>(null)
   const layout = layoutRoadmap(roadmap)
+
+  useEffect(() => {
+    if (!maximized) {
+      return
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+
+      event.preventDefault()
+      setMaximized(false)
+      maximizeButtonRef.current?.focus({ preventScroll: true })
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [maximized])
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -73,7 +101,13 @@ export function RoadmapCanvas({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
+    <div
+      data-roadmap-maximized={maximized}
+      className={cn(
+        'flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background',
+        maximized && 'absolute inset-0 z-10 rounded-none border-0',
+      )}
+    >
       <div
         role="group"
         aria-label="Roadmap zoom controls"
@@ -118,6 +152,18 @@ export function RoadmapCanvas({
           onClick={() => changeZoom(100)}
         >
           <RotateCcw />
+        </Button>
+        <Button
+          ref={maximizeButtonRef}
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={maximized ? 'Minimize roadmap' : 'Maximize roadmap'}
+          title={maximized ? 'Minimize roadmap' : 'Maximize roadmap'}
+          aria-pressed={maximized}
+          onClick={() => setMaximized((current) => !current)}
+        >
+          {maximized ? <Minimize /> : <Maximize />}
         </Button>
       </div>
 

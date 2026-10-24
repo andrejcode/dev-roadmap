@@ -8,6 +8,8 @@ The welcome page links to `/roadmaps`, where cards list the available learning p
 
 Use the toolbar to zoom from 50% to 200% in 25% steps or reset to 100%. Zoom preserves the center of the current view where scrolling allows. Cards adapt to the screen size independently of zoom, while the toolbar and node detail sheets stay at their normal size.
 
+Maximize roadmap expands the canvas to fill the page below the site header, hiding the back link, title, description, and progress controls. Minimize roadmap or Escape restores the normal view without resetting zoom or scroll position. Topic sheets and confirmation dialogs remain above the canvas. Escape is handled by an open sheet, dialog, or menu before it can minimize the roadmap.
+
 ## Learning progress
 
 Roadmaps begin as Not started. Browsing topics does not change progress until Start learning is selected. After starting, opening a not-started topic marks it In progress. Its sheet provides actions to complete, skip, resume, or reset it. Reopening completed or skipped topics preserves their status. Node badges display each topic's state.

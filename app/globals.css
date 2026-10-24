@@ -130,6 +130,11 @@
 }
 
 @layer components {
+  [data-roadmap-page]:has([data-roadmap-maximized='true'])
+    [data-roadmap-chrome] {
+    visibility: hidden;
+  }
+
   .topic-content {
     @apply text-sm leading-7 wrap-anywhere;
 

@@ -18,8 +18,11 @@ export default async function RoadmapPage({
   }
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 px-4 pt-4 sm:px-6">
+    <main
+      data-roadmap-page
+      className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+    >
+      <div data-roadmap-chrome className="shrink-0 px-4 pt-4 sm:px-6">
         <Link
           href="/roadmaps"
           className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
