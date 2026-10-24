@@ -8,6 +8,16 @@ The welcome page links to `/roadmaps`, where cards list the available learning p
 
 Use the toolbar to zoom from 50% to 200% in 25% steps or reset to 100%. Zoom preserves the center of the current view where scrolling allows. Cards adapt to the screen size independently of zoom, while the toolbar and node detail sheets stay at their normal size.
 
+## Learning progress
+
+Roadmaps begin as Not started. Browsing topics does not change progress until Start learning is selected. After starting, opening a not-started topic marks it In progress. Its sheet provides actions to complete, skip, resume, or reset it. Reopening completed or skipped topics preserves their status. Node badges display each topic's state.
+
+The percentage counts completed topics out of all topics. Skipped topics do not increase it. A roadmap is Completed once every topic on the required path from its entry is completed, even when the percentage is below 100%. A required connection within an optional branch does not make that branch required for roadmap completion. For example, frontend's Next.js and Security & Auth topics are both optional for completing the roadmap.
+
+Undoing a finished topic's status or resetting any topic requires confirmation. Reset progress also requires confirmation and returns that roadmap and all its topics to Not started. Resetting a required topic can return a completed roadmap to In progress.
+
+Progress is stored separately for each roadmap in this browser's localStorage and updates across tabs. It is not synced to an account or another device. If browser storage is unavailable, tracking continues in memory with a warning and is lost on reload.
+
 ## Topic learning material
 
 Example roadmap definitions live in `lib/roadmap/fixtures/`. The shared fixture list supplies the catalog and detail pages. The frontend roadmap contains 18 topics, from web foundations to deployment. The backend roadmap contains 16 topics covering Node.js, TypeScript, APIs, PostgreSQL, security, testing, and production operations. Each topic includes an explanation, learning goals, a practical exercise, and two references. Some lessons also include code examples or tables.

@@ -17,7 +17,10 @@ import RoadmapsPage from './roadmaps/page'
 import RoadmapPage from './roadmaps/[id]/page'
 
 afterEach(cleanup)
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
 
 function coordinate(node: HTMLElement, axis: 'x' | 'y') {
   return Number.parseFloat(
@@ -87,6 +90,228 @@ function FrontendRoadmap() {
 }
 
 describe('Roadmap', () => {
+  it('finishes below 100%, confirms undoing a required topic, and resets individual topics', async () => {
+    const nodes = Object.fromEntries(
+      [
+        'web-foundations',
+        'html',
+        'css',
+        'javascript',
+        'typescript',
+        'react',
+        'react-testing',
+        'performance',
+        'deployment',
+      ].map((id) => [id, 'completed']),
+    )
+    localStorage.setItem(
+      'dev-roadmap:progress:v1:frontend',
+      JSON.stringify({ started: true, nodes }),
+    )
+    render(<FrontendRoadmap />)
+    expect(screen.getByText('Completed')).toBeVisible()
+    expect(screen.getByText('50% completed')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark not completed' }),
+    )
+    let confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Confirm change' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(within(sheet).getByText('In progress')).toBeVisible()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reset topic' }))
+    confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(within(sheet).getByText('In progress')).toBeVisible()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Reset topic' }))
+    confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Confirm change' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(within(sheet).getByText('Not started')).toBeVisible()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('44% completed')).toBeVisible()
+    expect(screen.getByText('In progress')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    expect(
+      within(await screen.findByRole('dialog', { name: 'HTML' })).getByText(
+        'In progress',
+      ),
+    ).toBeVisible()
+  })
+
+  it('isolates roadmap progress and responds to changes from another tab', async () => {
+    const view = render(<FrontendRoadmap />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    view.rerender(
+      <Roadmap
+        roadmap={roadmaps.find((roadmap) => roadmap.id === 'backend')!}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Start learning' })).toBeVisible()
+    view.rerender(<FrontendRoadmap />)
+    expect(
+      screen.queryByRole('button', { name: 'Start learning' }),
+    ).not.toBeInTheDocument()
+    localStorage.setItem(
+      'dev-roadmap:progress:v1:frontend',
+      JSON.stringify({ started: true, nodes: { html: 'completed' } }),
+    )
+    fireEvent(
+      window,
+      new StorageEvent('storage', { key: 'dev-roadmap:progress:v1:frontend' }),
+    )
+    expect(screen.getByText('6% completed')).toBeVisible()
+  })
+
+  it('keeps tracking in memory and warns when saving to storage fails', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    })
+    render(
+      <Roadmap roadmap={{ ...frontendRoadmap, id: 'storage-unavailable' }} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Browser storage is unavailable',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark completed' }),
+    )
+    expect(within(sheet).getByText('Completed')).toBeVisible()
+  })
+
+  it('browses without starting, tracks opened topics after starting, and restores saved progress', async () => {
+    const view = render(<FrontendRoadmap />)
+    expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    let sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    expect(
+      within(sheet).queryByRole('button', { name: 'Mark completed' }),
+    ).not.toBeInTheDocument()
+    expect(localStorage.getItem('dev-roadmap:progress:v1:frontend')).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    expect(screen.getByText('0% completed')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    expect(within(sheet).getByText('In progress')).toBeVisible()
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark completed' }),
+    )
+    expect(within(sheet).getByText('Completed')).toBeVisible()
+    view.unmount()
+    render(<FrontendRoadmap />)
+    expect(screen.getByText('6% completed')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'HTML' }).closest('article'),
+    ).toHaveAttribute('data-node-status', 'completed')
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    expect(within(sheet).getByText('Completed')).toBeVisible()
+  })
+
+  it('marks skipped topics completed without confirmation', async () => {
+    render(<FrontendRoadmap />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Skip topic' }))
+    expect(within(sheet).getByText('Skipped')).toBeVisible()
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark completed' }),
+    )
+    expect(within(sheet).getByText('Completed')).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('requires confirmation to undo completion, skip completed topics, or reset a roadmap', async () => {
+    render(<FrontendRoadmap />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark completed' }),
+    )
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'Mark not completed' }),
+    )
+    let confirmation = await screen.findByRole('alertdialog', {
+      name: 'Change topic progress?',
+    })
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(within(sheet).getByText('Completed')).toBeVisible()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Skip topic' }))
+    confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Confirm change' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(within(sheet).getByText('Skipped')).toBeVisible()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText('0% completed')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }))
+    confirmation = await screen.findByRole('alertdialog', {
+      name: 'Reset roadmap progress?',
+    })
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Start learning' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }))
+    confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Reset roadmap' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('button', { name: 'Start learning' })).toBeVisible()
+    expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'HTML' }).closest('article'),
+    ).toHaveAttribute('data-node-status', 'not-started')
+  })
+
   it('renders structured learning material without an editable surface', async () => {
     render(<FrontendRoadmap />)
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }))

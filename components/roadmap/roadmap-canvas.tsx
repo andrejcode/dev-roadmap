@@ -6,6 +6,7 @@ import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { RoadmapNodeCard } from '@/components/roadmap/roadmap-node-card'
 import { Button } from '@/components/ui/button'
 import { getEdgePoints, layoutRoadmap } from '@/lib/roadmap/layout'
+import type { LearningProgress, NodeStatus } from '@/lib/roadmap/progress'
 import type { RoadmapDefinition } from '@/lib/roadmap/types'
 
 const MIN_ZOOM = 50
@@ -20,7 +21,17 @@ function viewportCenter(viewport: HTMLDivElement) {
   }
 }
 
-export function RoadmapCanvas({ roadmap }: { roadmap: RoadmapDefinition }) {
+export function RoadmapCanvas({
+  roadmap,
+  progress,
+  onNodeOpen,
+  onNodeStatusChange,
+}: {
+  roadmap: RoadmapDefinition
+  progress: LearningProgress
+  onNodeOpen: (id: string) => void
+  onNodeStatusChange: (id: string, status: NodeStatus) => void
+}) {
   const [zoom, setZoom] = useState(100)
   const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -146,7 +157,14 @@ export function RoadmapCanvas({ roadmap }: { roadmap: RoadmapDefinition }) {
           </svg>
 
           {layout.nodes.map((node) => (
-            <RoadmapNodeCard key={node.id} node={node} />
+            <RoadmapNodeCard
+              key={node.id}
+              node={node}
+              started={progress.started}
+              status={progress.nodes[node.id] ?? 'not-started'}
+              onOpen={() => onNodeOpen(node.id)}
+              onStatusChange={(status) => onNodeStatusChange(node.id, status)}
+            />
           ))}
         </div>
       </div>

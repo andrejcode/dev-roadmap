@@ -3,6 +3,187 @@ import { expect, test } from '@playwright/test'
 import { roadmaps } from '@/lib/roadmap/fixtures'
 import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
 
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 320, height: 568 },
+]) {
+  for (const roadmap of roadmaps) {
+    test(`tracks ${roadmap.id} learning at ${viewport.width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await page.goto(`/roadmaps/${roadmap.id}`)
+      await expect(page.getByText('0% completed', { exact: true })).toHaveCount(
+        0,
+      )
+      const entry = roadmap.nodes.find(
+        (node) => node.id === roadmap.entryNodeId,
+      )!
+      const trigger = page.getByRole('button', {
+        name: entry.title,
+        exact: true,
+      })
+      const sheet = page.getByRole('dialog', { name: entry.title, exact: true })
+      await trigger.click()
+      await expect(
+        sheet.getByRole('button', { name: 'Mark completed' }),
+      ).toHaveCount(0)
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.getByRole('button', { name: 'Start learning' }).click()
+      await trigger.click()
+      await expect(
+        sheet.getByText('In progress', { exact: true }),
+      ).toBeVisible()
+      await sheet.getByRole('button', { name: 'Mark completed' }).click()
+      await expect(sheet.getByText('Completed', { exact: true })).toBeVisible()
+      await page.screenshot({
+        path: testInfo.outputPath('learning-sheet.png'),
+        animations: 'disabled',
+      })
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.reload()
+      await expect(
+        page.getByText('6% completed', { exact: true }),
+      ).toBeVisible()
+      await trigger.click()
+      await expect(sheet.getByText('Completed', { exact: true })).toBeVisible()
+      await sheet.getByRole('button', { name: 'Mark not completed' }).click()
+      let confirmation = page.getByRole('alertdialog', {
+        name: 'Change topic progress?',
+      })
+      await confirmation.getByRole('button', { name: 'Cancel' }).click()
+      await expect(sheet.getByText('Completed', { exact: true })).toBeVisible()
+      await sheet.getByRole('button', { name: 'Mark not completed' }).click()
+      await confirmation.getByRole('button', { name: 'Confirm change' }).click()
+      await expect(
+        sheet.getByText('In progress', { exact: true }),
+      ).toBeVisible()
+      await sheet.getByRole('button', { name: 'Skip topic' }).click()
+      await expect(sheet.getByText('Skipped', { exact: true })).toBeVisible()
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(
+        page.getByText('0% completed', { exact: true }),
+      ).toBeVisible()
+      await trigger.click()
+      await expect(sheet.getByText('Skipped', { exact: true })).toBeVisible()
+      await sheet.getByRole('button', { name: 'Reset topic' }).click()
+      await confirmation.getByRole('button', { name: 'Confirm change' }).click()
+      await expect(
+        sheet.getByText('Not started', { exact: true }),
+      ).toBeVisible()
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+
+      const required: string[] = []
+      let node = roadmap.nodes.find((topic) => topic.id === roadmap.entryNodeId)
+      while (node) {
+        required.push(node.id)
+        const nextId: string | undefined = node.next?.required?.id
+        node = roadmap.nodes.find((topic) => topic.id === nextId)
+      }
+      await page.evaluate(
+        ({ id, required }) => {
+          localStorage.setItem(
+            `dev-roadmap:progress:v1:${id}`,
+            JSON.stringify({
+              started: true,
+              nodes: Object.fromEntries(
+                required.map((nodeId) => [nodeId, 'completed']),
+              ),
+            }),
+          )
+        },
+        { id: roadmap.id, required },
+      )
+      await page.reload()
+      await expect(page.getByText('Completed', { exact: true })).toBeVisible()
+      await expect(
+        page.getByText(
+          `${Math.round((required.length / roadmap.nodes.length) * 100)}% completed`,
+          { exact: true },
+        ),
+      ).toBeVisible()
+      await expect
+        .poll(async () => {
+          const track = await page
+            .locator('[data-slot="progress-track"]')
+            .boundingBox()
+          const indicator = await page
+            .locator('[data-slot="progress-indicator"]')
+            .boundingBox()
+          return Math.round((indicator!.width / track!.width) * 100)
+        })
+        .toBe(Math.round((required.length / roadmap.nodes.length) * 100))
+      expect(required.length).toBeLessThan(roadmap.nodes.length)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(viewport.width)
+      const labelsFit = await page
+        .locator('main article button > span:first-child')
+        .evaluateAll((labels) =>
+          labels.every(
+            (label) =>
+              label.scrollWidth <= label.clientWidth &&
+              label.scrollHeight <= label.clientHeight,
+          ),
+        )
+      expect(labelsFit).toBe(true)
+      const badgesStraddleCorners = await page
+        .locator('main article')
+        .evaluateAll((articles) =>
+          articles.every((article) => {
+            const nodeBounds = article.getBoundingClientRect()
+            const badgeBounds = article
+              .querySelector('[data-slot="badge"]')!
+              .getBoundingClientRect()
+            return (
+              badgeBounds.top < nodeBounds.top &&
+              badgeBounds.right > nodeBounds.right &&
+              Math.abs(
+                badgeBounds.left + badgeBounds.width / 2 - nodeBounds.right,
+              ) <= 1.5 &&
+              Math.abs(
+                badgeBounds.top + badgeBounds.height / 2 - nodeBounds.top,
+              ) <= 1.5
+            )
+          }),
+        )
+      expect(badgesStraddleCorners).toBe(true)
+      await trigger.scrollIntoViewIfNeeded()
+      const badgeBounds = await trigger
+        .locator('[data-slot="badge"]')
+        .boundingBox()
+      const viewportBounds = await page
+        .getByRole('region', { name: 'Roadmap canvas' })
+        .boundingBox()
+      expect(badgeBounds!.x + badgeBounds!.width).toBeLessThanOrEqual(
+        viewportBounds!.x + viewportBounds!.width,
+      )
+      expect(badgeBounds!.y).toBeGreaterThanOrEqual(viewportBounds!.y)
+      await page.screenshot({
+        path: testInfo.outputPath('completed-roadmap.png'),
+        animations: 'disabled',
+      })
+      await page.getByRole('button', { name: 'Reset progress' }).click()
+      confirmation = page.getByRole('alertdialog', {
+        name: 'Reset roadmap progress?',
+      })
+      await confirmation.getByRole('button', { name: 'Cancel' }).click()
+      await expect(page.getByText('Completed', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Reset progress' }).click()
+      await confirmation.getByRole('button', { name: 'Reset roadmap' }).click()
+      await expect(
+        page.getByRole('button', { name: 'Start learning' }),
+      ).toBeVisible()
+      await expect(page.getByText('0% completed', { exact: true })).toHaveCount(
+        0,
+      )
+      await expect(
+        page.locator('main article:not([data-node-status="not-started"])'),
+      ).toHaveCount(0)
+    })
+  }
+}
+
 test('shows the product heading', async ({ page }) => {
   await page.goto('/')
 
