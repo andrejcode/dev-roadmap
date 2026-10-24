@@ -9,8 +9,12 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TopicContent } from '@/components/roadmap/topic-content'
-import { frontendRoadmap } from '@/lib/roadmap/frontend'
+import { Roadmap } from '@/components/roadmap'
+import { roadmaps } from '@/lib/roadmap/fixtures'
+import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
 import Home from './page'
+import RoadmapsPage from './roadmaps/page'
+import RoadmapPage from './roadmaps/[id]/page'
 
 afterEach(cleanup)
 afterEach(() => vi.restoreAllMocks())
@@ -22,8 +26,69 @@ function coordinate(node: HTMLElement, axis: 'x' | 'y') {
 }
 
 describe('Home', () => {
-  it('renders structured learning material without an editable surface', async () => {
+  it('welcomes visitors and links to the roadmap catalog', () => {
     render(<Home />)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Welcome to DevRoadmap' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Browse roadmaps' }),
+    ).toHaveAttribute('href', '/roadmaps')
+    expect(
+      screen.queryByRole('region', { name: 'Roadmap canvas' }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('Roadmap pages', () => {
+  it('lists both roadmaps as links with descriptions and topic counts', () => {
+    render(<RoadmapsPage />)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Roadmaps' }),
+    ).toBeVisible()
+    expect(screen.getAllByRole('link')).toHaveLength(roadmaps.length)
+    for (const roadmap of roadmaps) {
+      const link = screen.getByRole('link', { name: roadmap.title })
+      expect(link).toHaveAttribute('href', `/roadmaps/${roadmap.id}`)
+      expect(within(link).getByText(roadmap.description)).toBeVisible()
+      expect(
+        within(link).getByText(`${roadmap.nodes.length} topics`),
+      ).toBeVisible()
+    }
+  })
+
+  it.each(roadmaps)('renders the $title route', async (roadmap) => {
+    render(await RoadmapPage({ params: Promise.resolve({ id: roadmap.id }) }))
+    expect(
+      screen.getByRole('heading', { level: 1, name: roadmap.title }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Roadmaps' })).toHaveAttribute(
+      'href',
+      '/roadmaps',
+    )
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(
+      roadmap.nodes.length,
+    )
+  })
+
+  it('rejects an unknown roadmap ID', async () => {
+    await expect(
+      RoadmapPage({ params: Promise.resolve({ id: 'missing' }) }),
+    ).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404')
+  })
+})
+
+function FrontendRoadmap() {
+  return (
+    <main>
+      <Roadmap roadmap={frontendRoadmap} />
+    </main>
+  )
+}
+
+describe('Roadmap', () => {
+  it('renders structured learning material without an editable surface', async () => {
+    render(<FrontendRoadmap />)
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
 
     const dialog = within(await screen.findByRole('dialog', { name: 'HTML' }))
@@ -43,7 +108,7 @@ describe('Home', () => {
   })
 
   it('renders the roadmap title and description as page content', () => {
-    const { container } = render(<Home />)
+    const { container } = render(<FrontendRoadmap />)
     const view = within(container)
 
     expect(
@@ -60,7 +125,7 @@ describe('Home', () => {
   })
 
   it('renders the roadmap nodes and connection types', () => {
-    const { container } = render(<Home />)
+    const { container } = render(<FrontendRoadmap />)
     const view = within(container)
 
     for (const node of frontendRoadmap.nodes) {
@@ -116,7 +181,7 @@ describe('Home', () => {
   })
 
   it('opens node details and closes them with the close button or Escape', async () => {
-    render(<Home />)
+    render(<FrontendRoadmap />)
 
     const htmlTrigger = screen.getByRole('button', {
       name: 'HTML',
@@ -145,7 +210,7 @@ describe('Home', () => {
 
   it('requires confirmation before opening an external resource', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    render(<Home />)
+    render(<FrontendRoadmap />)
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
     const sheet = await screen.findByRole('dialog', { name: 'HTML' })
     const resource = within(sheet).getByRole('button', {
@@ -227,7 +292,7 @@ describe('Home', () => {
   })
 
   it('zooms the roadmap within limits and resets to the default level', () => {
-    render(<Home />)
+    render(<FrontendRoadmap />)
 
     const controls = within(
       screen.getByRole('group', { name: 'Roadmap zoom controls' }),

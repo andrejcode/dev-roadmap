@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-import { frontendRoadmap } from '../lib/roadmap/frontend'
+import { roadmaps } from '@/lib/roadmap/fixtures'
+import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
 
 test('shows the product heading', async ({ page }) => {
   await page.goto('/')
@@ -10,14 +11,91 @@ test('shows the product heading', async ({ page }) => {
   await expect(header.getByText('DevRoadmap', { exact: true })).toBeVisible()
   await expect(header.getByRole('button', { name: 'Log in' })).toBeVisible()
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Frontend Development' }),
+    page.getByRole('heading', { level: 1, name: 'Welcome to DevRoadmap' }),
   ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Browse roadmaps' }),
+  ).toHaveAttribute('href', '/roadmaps')
+})
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 320, height: 568 },
+]) {
+  test(`browses and opens both roadmaps at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await page.screenshot({ path: testInfo.outputPath('welcome.png') })
+    await page.getByRole('link', { name: 'Browse roadmaps' }).click()
+    await expect(page).toHaveURL('/roadmaps')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Roadmaps' }),
+    ).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('catalog.png') })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(viewport.width)
+
+    for (const roadmap of roadmaps) {
+      const card = page.getByRole('link', { name: roadmap.title, exact: true })
+      await expect(card).toContainText(`${roadmap.nodes.length} topics`)
+      await card.click()
+      await expect(page).toHaveURL(`/roadmaps/${roadmap.id}`)
+      await page.reload()
+      await expect(
+        page.getByRole('heading', { level: 1, name: roadmap.title }),
+      ).toBeVisible()
+      await expect(page.locator('main article')).toHaveCount(
+        roadmap.nodes.length,
+      )
+      const entry = roadmap.nodes.find(
+        (node) => node.id === roadmap.entryNodeId,
+      )!
+      await page.getByRole('button', { name: entry.title, exact: true }).click()
+      const dialog = page.getByRole('dialog', {
+        name: entry.title,
+        exact: true,
+      })
+      await expect(
+        dialog.getByRole('heading', { name: 'Learning goals', exact: true }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await page.screenshot({ path: testInfo.outputPath(`${roadmap.id}.png`) })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(viewport.width)
+      await page.getByRole('link', { name: 'Roadmaps', exact: true }).click()
+      await expect(page).toHaveURL('/roadmaps')
+    }
+
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'DevRoadmap' })
+      .click()
+    await expect(page).toHaveURL('/')
+    await expect(
+      page.getByRole('heading', { name: 'Welcome to DevRoadmap' }),
+    ).toBeVisible()
+  })
+}
+
+test('shows not found for an unknown roadmap', async ({ page }) => {
+  await page.goto('/roadmaps/does-not-exist')
+  await expect(
+    page.getByRole('heading', { name: '404', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Roadmap canvas' }),
+  ).toHaveCount(0)
 })
 
 test('resizes roadmap cards with the viewport while keeping labels readable', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/roadmaps/frontend')
 
   for (const viewport of [
     { width: 1440, height: 900, nodeWidth: 256, nodeHeight: 64 },
@@ -71,7 +149,7 @@ for (const viewport of [
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/roadmaps/frontend')
 
     const controls = page.getByRole('group', { name: 'Roadmap zoom controls' })
     const zoomIn = controls.getByRole('button', {
@@ -171,7 +249,7 @@ for (const viewport of [
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/roadmaps/frontend')
     await expect(
       page.getByRole('button', { name: 'HTML', exact: true }),
     ).toBeVisible()
@@ -273,7 +351,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/roadmaps/frontend')
 
     for (const node of frontendRoadmap.nodes) {
       const trigger = page.getByRole('button', {
@@ -322,7 +400,7 @@ for (const viewport of [
         body: '<!doctype html><title>Learning resource fixture</title>',
       }),
     )
-    await page.goto('/')
+    await page.goto('/roadmaps/frontend')
     await page.getByRole('button', { name: 'HTML', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'HTML', exact: true })
     const resource = sheet.getByRole('button', {
@@ -401,7 +479,7 @@ for (const viewport of [
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/roadmaps/frontend')
 
     const trigger = page.getByRole('button', { name: 'HTML', exact: true })
     const dialog = page.getByRole('dialog', { name: 'HTML', exact: true })

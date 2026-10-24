@@ -4,13 +4,15 @@ DevRoadmap is an application for sharing and tracking your progress in learning 
 
 ## Roadmap navigation
 
+The welcome page links to `/roadmaps`, where cards list the available learning paths. Open `/roadmaps/frontend` or `/roadmaps/backend` to explore a roadmap. Each detail page links back to the catalog, and the header logo returns home. Unknown roadmap IDs display a not-found page.
+
 Use the toolbar to zoom from 50% to 200% in 25% steps or reset to 100%. Zoom preserves the center of the current view where scrolling allows. Cards adapt to the screen size independently of zoom, while the toolbar and node detail sheets stay at their normal size.
 
 ## Topic learning material
 
-The frontend roadmap contains 18 topics, from web foundations to deployment. Each topic includes an explanation, learning goals, a practical exercise, and two references. Some lessons also include code examples or tables.
+Example roadmap definitions live in `lib/roadmap/fixtures/`. The shared fixture list supplies the catalog and detail pages. The frontend roadmap contains 18 topics, from web foundations to deployment. The backend roadmap contains 16 topics covering Node.js, TypeScript, APIs, PostgreSQL, security, testing, and production operations. Each topic includes an explanation, learning goals, a practical exercise, and two references. Some lessons also include code examples or tables.
 
-Topic `content` uses Tiptap JSON. The lesson builder in `lib/roadmap/frontend.ts` keeps this seed data readable. The topic sheet uses Tiptap's static React renderer, with no editor instance, editable surface, or raw HTML insertion. Content authoring and persistence are not implemented yet.
+Topic `content` uses Tiptap JSON. Both fixtures share the lesson builder in `lib/roadmap/fixtures/lesson.ts` to keep the seed data readable. The topic sheet uses Tiptap's static React renderer, with no editor instance, editable surface, or raw HTML insertion. Content authoring and persistence are not implemented yet.
 
 `validateTopicContent` restricts the document to the supported schema, with H2/H3 headings, paragraphs, lists, quotes, basic formatting, code blocks, and simple tables. Limits are 30,000 text characters, 200,000 UTF-8 bytes of JSON, 500 document nodes, eight nesting levels, and tables up to 20 rows by six columns. Code and table text count toward the same character limit. Invalid documents show a fallback instead of rendering. Future write endpoints must call the same validator and enforce request size limits and authorization on the server.
 

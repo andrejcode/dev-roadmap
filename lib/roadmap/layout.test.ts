@@ -1,7 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
-import { frontendRoadmap } from './frontend'
+import { backendRoadmap } from './fixtures/backend'
+import { frontendRoadmap } from './fixtures/frontend'
 import { getEdgePoints, layoutRoadmap, NODE_HEIGHT, NODE_WIDTH } from './layout'
 import type { Edge, Orientation, RoadmapDefinition, RoadmapNode } from './types'
 
@@ -614,23 +615,27 @@ describe('layoutRoadmap', () => {
     expect(() => layoutRoadmap(roadmap(nodes))).toThrow(error)
   })
 
-  it('accepts the frontend roadmap', () => {
-    const layout = layoutRoadmap(frontendRoadmap)
-    expect(layout.nodes).toHaveLength(frontendRoadmap.nodes.length)
-    expect(layout.edges).toHaveLength(frontendRoadmap.nodes.length - 1)
-    expect(
-      new Set(
-        layout.nodes.map(
-          ({ position }) => `${position.column},${position.row}`,
-        ),
-      ).size,
-    ).toBe(layout.nodes.length)
+  it.each([frontendRoadmap, backendRoadmap])(
+    'accepts the $title roadmap',
+    (definition) => {
+      const layout = layoutRoadmap(definition)
+      expectClearLayout(layout)
+      expect(layout.nodes).toHaveLength(definition.nodes.length)
+      expect(layout.edges).toHaveLength(definition.nodes.length - 1)
+      expect(
+        new Set(
+          layout.nodes.map(
+            ({ position }) => `${position.column},${position.row}`,
+          ),
+        ).size,
+      ).toBe(layout.nodes.length)
 
-    for (const edge of layout.edges) {
-      const { x1, y1, x2, y2 } = getEdgePoints(edge)
-      expect(x1 === x2 || y1 === y2).toBe(true)
-    }
-  })
+      for (const edge of layout.edges) {
+        const { x1, y1, x2, y2 } = getEdgePoints(edge)
+        expect(x1 === x2 || y1 === y2).toBe(true)
+      }
+    },
+  )
 
   it('keeps the frontend core path and topic branches clear', () => {
     const layout = layoutRoadmap(frontendRoadmap)

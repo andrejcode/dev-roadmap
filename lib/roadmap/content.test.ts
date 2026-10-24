@@ -6,7 +6,8 @@ import {
   TOPIC_CONTENT_LIMITS,
   validateTopicContent,
 } from './content'
-import { frontendRoadmap } from './frontend'
+import { backendRoadmap } from './fixtures/backend'
+import { frontendRoadmap } from './fixtures/frontend'
 
 function paragraph(text = 'A useful lesson'): JSONContent {
   return { type: 'paragraph', content: [{ type: 'text', text }] }
@@ -29,24 +30,27 @@ function table(rows: number, columns: number): JSONContent {
   }
 }
 
-describe('frontend topic content', () => {
-  it.each(frontendRoadmap.nodes)(
-    'provides valid learning material for $title',
-    (node) => {
-      expect(() => validateTopicContent(node.content)).not.toThrow()
-      const headings = node.content.content!.filter(
-        (block) => block.type === 'heading',
-      )
-      expect(headings.map((block) => block.content?.[0].text)).toEqual([
-        expect.any(String),
-        'Learning goals',
-        'Try it',
-        'Read next',
-      ])
-      expect(node.content.content!.at(-1)!.content).toHaveLength(2)
-    },
-  )
-})
+describe.each([frontendRoadmap, backendRoadmap])(
+  '$title topic content',
+  (roadmap) => {
+    it.each(roadmap.nodes.map(({ title, content }) => ({ title, content })))(
+      'provides valid learning material for $title',
+      (node) => {
+        expect(() => validateTopicContent(node.content)).not.toThrow()
+        const headings = node.content.content!.filter(
+          (block) => block.type === 'heading',
+        )
+        expect(headings.map((block) => block.content?.[0].text)).toEqual([
+          expect.any(String),
+          'Learning goals',
+          'Try it',
+          'Read next',
+        ])
+        expect(node.content.content!.at(-1)!.content).toHaveLength(2)
+      },
+    )
+  },
+)
 
 describe('getSafeTopicUrl', () => {
   it('parses absolute HTTPS URLs without discarding queries or fragments', () => {
