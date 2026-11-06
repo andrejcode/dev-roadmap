@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import type { RoadmapTag } from './tags'
 
 export type Orientation = 'up' | 'right' | 'down' | 'left'
 export type ConnectionType = 'required' | 'optional'
@@ -21,6 +22,8 @@ export type RoadmapNode = {
 
 export type RoadmapDefinition = {
   id: string
+  authorId: string
+  tags: RoadmapTag[]
   title: string
   description: string
   entryNodeId: string

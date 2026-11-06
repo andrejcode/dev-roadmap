@@ -2,9 +2,31 @@
 
 DevRoadmap is an application for sharing and tracking your progress in learning development skills with others.
 
+## Setup
+
+Use Node.js 22 or newer and pnpm. Install dependencies with `pnpm install`.
+
+Configure the variables listed in `.env.example` in your local environment:
+
+- `DATABASE_URL`: a reachable PostgreSQL 15+ database.
+- `BETTER_AUTH_URL`: the exact application origin, such as `http://localhost:3000`. This is also the allowed origin for roadmap mutations.
+- `BETTER_AUTH_SECRET`: a private random secret of at least 32 characters. Generate one locally with `openssl rand -base64 32`.
+
+Run `pnpm db:migrate` and `pnpm db:seed` before starting the application. The seed can run repeatedly. It creates a dedicated Dev Roadmap author and the public Frontend and Backend roadmaps without creating a login password. Its reserved `.invalid` email address is not a real inbox. It does not create learner accounts or overwrite existing forks.
+
+Prisma 8 owns all schema migrations, including Better Auth tables. Better Auth uses its supported PostgreSQL adapter against the same database, not the older Prisma Client adapter. Do not separately run Better Auth's migration command against this schema.
+
+TypeScript models use PascalCase, while PostgreSQL tables use lowercase snake_case (`user`, `account`, `session`, `verification`, `rate_limit`, `roadmap`, `learning`, and `node_progress`). The initial migration creates these names directly. Development databases initialized with the earlier mixed-case baseline must be recreated before running `pnpm db:migrate` and `pnpm db:seed`. The baseline was replaced before release, not extended with a table-rename migration.
+
+Authentication currently supports email and password only. Creating an account signs the user in immediately without email verification. Google sign-in, email delivery, and password recovery are not available. New passwords must contain 12 to 128 characters, including uppercase and lowercase letters, a number, and a symbol. Shared Zod schemas enforce the policy in the form and on the server. Sign-in remains compatible with existing passwords. Validation errors appear beside their fields using shadcn components instead of browser-native popups, and Enter submits from the password field. The header reads the session on the server, so its account controls render without a client-side loading placeholder. Authentication endpoints use database-backed rate limiting. Keep Better Auth's origin checks and secure production cookies enabled. Behind a reverse proxy, strip untrusted forwarding headers and set the trusted client IP correctly for rate limiting.
+
 ## Roadmap navigation
 
 The welcome page links to `/roadmaps`, where cards list the available learning paths. Open `/roadmaps/frontend` or `/roadmaps/backend` to explore a roadmap. Each detail page links back to the catalog, and the header logo returns home. Unknown roadmap IDs display a not-found page.
+
+Search matches public roadmap titles, descriptions, and tags case-insensitively. A tag filter narrows the results. The controlled vocabulary in `lib/roadmap/tags.ts` covers programming languages and development areas, rather than author-created tags or a long framework list. Tag authoring will arrive with the roadmap editor.
+
+Sign in to fork a roadmap. Choose public or private visibility before forking and change it later on your copy. A user can fork a given source only once. Repeating the operation opens the existing fork without resetting learning or changing visibility. Forks are independent snapshots, so later source edits never change an existing copy. Cards and detail pages say "Forked from" with the immediate source's author, not the root author. The attribution links to the source only when it is public or owned by the viewer. A private source keeps its author credit without exposing its content or a link to an inaccessible page. Original-author data remains stored internally. Public forks are searchable, but their learning progress is never public. Private forks are visible only to their owner. My roadmaps lists the signed-in user's copies without repeating their owner label. Roadmap creation and content editing are intentionally not included yet.
 
 Use the toolbar to zoom from 50% to 200% in 25% steps or reset to 100%. Zoom preserves the center of the current view where scrolling allows. Cards adapt to the screen size independently of zoom, while the toolbar and node detail sheets stay at their normal size.
 
@@ -12,19 +34,19 @@ Maximize roadmap expands the canvas to fill the page below the site header, hidi
 
 ## Learning progress
 
-Roadmaps begin as Not started. Browsing topics does not change progress until Start learning is selected. After starting, opening a not-started topic marks it In progress. Its sheet provides actions to complete, skip, resume, or reset it. Reopening completed or skipped topics preserves their status. Node badges display each topic's state.
+Public previews are read-only. Sign in, fork a roadmap, and select Start learning on your copy. Forks begin as Not started. After starting, opening a not-started topic marks it In progress. Its sheet provides actions to complete, skip, resume, or reset it. Reopening completed or skipped topics preserves their status. Node badges display each topic's state.
 
 The percentage counts completed topics out of all topics. Skipped topics do not increase it. A roadmap is Completed once every topic on the required path from its entry is completed, even when the percentage is below 100%. A required connection within an optional branch does not make that branch required for roadmap completion. For example, frontend's Next.js and Security & Auth topics are both optional for completing the roadmap.
 
 Undoing a finished topic's status or resetting any topic requires confirmation. Reset progress also requires confirmation and returns that roadmap and all its topics to Not started. Resetting a required topic can return a completed roadmap to In progress.
 
-Progress is stored separately for each roadmap in this browser's localStorage and updates across tabs. It is not synced to an account or another device. If browser storage is unavailable, tracking continues in memory with a warning and is lost on reload.
+Progress is stored in PostgreSQL for each owned fork and follows the account across browsers and devices. Only the owner can read or change it, even for public forks. Updates are shown after the server confirms the save, and failed saves show an error. Reloading retrieves the latest progress. Browser-local learning storage has been removed and old browser progress is not imported.
 
 ## Topic learning material
 
-Example roadmap definitions live in `lib/roadmap/fixtures/`. The shared fixture list supplies the catalog and detail pages. The frontend roadmap contains 18 topics, from web foundations to deployment. The backend roadmap contains 16 topics covering Node.js, TypeScript, APIs, PostgreSQL, security, testing, and production operations. Each topic includes an explanation, learning goals, a practical exercise, and two references. Some lessons also include code examples or tables.
+Example roadmap definitions live in `lib/roadmap/fixtures/`. Each definition includes its `authorId` and controlled `tags` alongside the topic graph. The seed reads this metadata directly from the roadmap object and stores the definitions in PostgreSQL, which supplies the catalog and detail pages at runtime. Fork snapshots use their new owner's `authorId` while retaining their source's tags and original-author attribution. The frontend roadmap contains 18 topics, from web foundations to deployment. The backend roadmap contains 16 topics covering Node.js, TypeScript, APIs, PostgreSQL, security, testing, and production operations. Each topic includes an explanation, learning goals, a practical exercise, and two references. Some lessons also include code examples or tables.
 
-Topic `content` uses Tiptap JSON. Both fixtures share the lesson builder in `lib/roadmap/fixtures/lesson.ts` to keep the seed data readable. The topic sheet uses Tiptap's static React renderer, with no editor instance, editable surface, or raw HTML insertion. Content authoring and persistence are not implemented yet.
+Topic `content` uses Tiptap JSON. Both fixtures share the lesson builder in `lib/roadmap/fixtures/lesson.ts` to keep the seed data readable. The topic sheet uses Tiptap's static React renderer, with no editor instance, editable surface, or raw HTML insertion. Content is persisted in roadmap snapshots, but authoring is not implemented yet.
 
 `validateTopicContent` restricts the document to the supported schema, with H2/H3 headings, paragraphs, lists, quotes, basic formatting, code blocks, and simple tables. Limits are 30,000 text characters, 200,000 UTF-8 bytes of JSON, 500 document nodes, eight nesting levels, and tables up to 20 rows by six columns. Code and table text count toward the same character limit. Invalid documents show a fallback instead of rendering. Future write endpoints must call the same validator and enforce request size limits and authorization on the server.
 
@@ -46,6 +68,8 @@ Run `pnpm test:roadmap` for the core layout tests and coverage gate. The suite c
 
 Layout coverage must remain at or above 98% for statements and lines, 95% for branches, and 100% for functions. The command writes reports to `coverage/`, including an HTML report at `coverage/index.html`.
 
-Run `pnpm test:e2e` for browser tests. Playwright builds the app and starts its own production server at http://127.0.0.1:3100, leaving the development server on port 3000 running. Port 3100 must be free. The test server stops automatically when the tests finish.
+Run `pnpm trinity` for lint, type checking, and unit tests. Run `pnpm test:integration` for real-database auth, search, visibility, fork concurrency, and learning authorization checks. It starts an isolated temporary PostgreSQL cluster, applies the migration, seeds twice to check repeatability, and deletes the cluster afterward. No production credentials are used.
+
+Run `pnpm test:e2e` for browser tests against another isolated database. Playwright builds the app and starts its own production server at http://127.0.0.1:3100, leaving the development server on port 3000 running. Port 3100 must be free. The test server and temporary database stop automatically when the tests finish. The embedded PostgreSQL test harness downloads platform-specific binaries as a development dependency, recreates required symlinks at runtime, and must run as a non-root user.
 
 Browser tests verify rendered geometry and edge attachments at multiple zoom levels, zoom limits and viewport anchoring, and every topic's learning material across desktop, tablet, and mobile sizes. Resource tests cover confirmation, cancellation, keyboard and modifier activation, and opener/referrer isolation. External destinations are intercepted with local fixtures.

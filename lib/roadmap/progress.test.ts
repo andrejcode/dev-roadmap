@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { frontendRoadmap } from './fixtures/frontend'
-import {
-  EMPTY_PROGRESS,
-  parseProgress,
-  summarizeProgress,
-  type NodeStatus,
-} from './progress'
+import { EMPTY_PROGRESS, summarizeProgress, type NodeStatus } from './progress'
 
 const requiredIds = [
   'web-foundations',
@@ -65,28 +60,5 @@ describe('learning progress', () => {
     expect(
       summarizeProgress(frontendRoadmap, { started: true, nodes }).status,
     ).toBe('in-progress')
-  })
-
-  it('ignores unknown nodes and invalid saved states', () => {
-    expect(
-      parseProgress(
-        JSON.stringify({
-          started: true,
-          nodes: { html: 'completed', css: 'invalid', missing: 'completed' },
-        }),
-        frontendRoadmap,
-      ),
-    ).toEqual({ started: true, nodes: { html: 'completed' } })
-  })
-
-  it.each([
-    null,
-    '{broken',
-    'null',
-    '[]',
-    '{"started":false}',
-    '{"started":true}',
-  ])('safely handles missing or malformed storage: %s', (value) => {
-    expect(parseProgress(value, frontendRoadmap)).toEqual(EMPTY_PROGRESS)
   })
 })

@@ -2,3 +2,4 @@
 pnpm-lock.yaml
 prisma/contract.d.ts
 prisma/contract.json
+migrations/

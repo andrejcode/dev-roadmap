@@ -7,19 +7,67 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type * as NextNavigation from 'next/navigation'
 
 import { TopicContent } from '@/components/roadmap/topic-content'
+import { AccountMenu } from '@/components/account-menu'
+import { ForkControls } from '@/components/roadmap/fork-controls'
+import { ForkAttribution } from '@/components/roadmap/fork-attribution'
+import { authClient } from '@/lib/auth-client'
 import { Roadmap } from '@/components/roadmap'
 import { roadmaps } from '@/lib/roadmap/fixtures'
 import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
 import Home from './page'
 import RoadmapsPage from './roadmaps/page'
 import RoadmapPage from './roadmaps/[id]/page'
+import type { LearningProgress } from '@/lib/roadmap/progress'
+import { getRoadmap, searchRoadmaps } from '@/lib/roadmap/service'
+
+vi.mock('@/lib/auth', () => ({
+  auth: { api: { getSession: vi.fn(async () => null) } },
+}))
+vi.mock('@/lib/auth-client', () => ({
+  authClient: { signOut: vi.fn() },
+}))
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NextNavigation>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
+vi.mock('@/lib/roadmap/service', () => {
+  class RoadmapError extends Error {
+    status = 404
+  }
+  return {
+    RoadmapError,
+    searchRoadmaps: vi.fn(async () =>
+      roadmaps.map((roadmap) => ({
+        ...roadmap,
+        topics: roadmap.nodes.length,
+        tags: [],
+        author: { name: 'Dev Roadmap' },
+      })),
+    ),
+    getRoadmap: vi.fn(async (id: string) => {
+      const definition = roadmaps.find((roadmap) => roadmap.id === id)
+      if (!definition) {
+        throw new RoadmapError('Not found')
+      }
+      return {
+        definition,
+        authorId: 'dev-roadmap',
+        author: { name: 'Dev Roadmap' },
+        tags: definition.tags,
+        visibility: 'public',
+      }
+    }),
+  }
+})
 
 afterEach(cleanup)
 afterEach(() => {
   vi.restoreAllMocks()
-  window.localStorage.clear()
+  vi.unstubAllGlobals()
 })
 
 function coordinate(node: HTMLElement, axis: 'x' | 'y') {
@@ -43,28 +91,171 @@ describe('Home', () => {
   })
 })
 
+describe('Account and fork error alerts', () => {
+  it('keeps the sign-in link for guests without a profile menu', () => {
+    render(<AccountMenu user={null} />)
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/sign-in',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Profile menu' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a dismissible sign-out alert without removing the account controls', async () => {
+    vi.mocked(authClient.signOut).mockRejectedValueOnce(
+      new Error('Unavailable'),
+    )
+    render(<AccountMenu user={{ name: 'Learner' }} />)
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Profile menu' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveAttribute('data-slot', 'alert')
+    expect(alert).toHaveTextContent('Unable to sign out. Please try again.')
+    expect(screen.getByRole('button', { name: 'Profile menu' })).toBeEnabled()
+    fireEvent.click(
+      within(alert).getByRole('button', { name: 'Dismiss sign-out error' }),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Profile menu' }))
+    expect(
+      await screen.findByRole('menuitem', { name: 'My roadmaps' }),
+    ).toHaveAttribute('href', '/roadmaps?view=mine')
+  })
+
+  it('shows a failed fork in a shadcn alert and permits retrying', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ error: 'Unable to save roadmap.' }),
+      })),
+    )
+    render(
+      <ForkControls id="frontend" signedIn owned={false} visibility="public" />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Fork roadmap' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveAttribute('data-slot', 'alert')
+    expect(alert).toHaveTextContent('Unable to save roadmap.')
+    expect(screen.getByRole('button', { name: 'Fork roadmap' })).toBeEnabled()
+  })
+})
+
 describe('Roadmap pages', () => {
-  it('lists both roadmaps as links with descriptions and topic counts', () => {
-    render(<RoadmapsPage />)
+  it('lists both roadmaps as links with descriptions and topic counts', async () => {
+    render(await RoadmapsPage({}))
     expect(
       screen.getByRole('heading', { level: 1, name: 'Roadmaps' }),
     ).toBeVisible()
-    expect(screen.getAllByRole('link')).toHaveLength(roadmaps.length)
+    const views = screen.getByRole('navigation', { name: 'Roadmap views' })
+    expect(
+      within(views).getByRole('link', { name: 'Explore' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(views).getByRole('link', { name: 'My roadmaps' }),
+    ).toHaveAttribute('href', '/roadmaps?view=mine')
     for (const roadmap of roadmaps) {
       const link = screen.getByRole('link', { name: roadmap.title })
+      const card = link.closest<HTMLElement>('[data-slot="card"]')!
       expect(link).toHaveAttribute('href', `/roadmaps/${roadmap.id}`)
-      expect(within(link).getByText(roadmap.description)).toBeVisible()
+      expect(within(card).getByText(roadmap.description)).toBeVisible()
       expect(
-        within(link).getByText(`${roadmap.nodes.length} topics`),
+        within(card).getByText(`${roadmap.nodes.length} topics`),
       ).toBeVisible()
     }
   })
 
+  it.each(['/roadmaps/intermediate', null])(
+    'credits the immediate source on forked cards (%s)',
+    async (href) => {
+      const results = await searchRoadmaps()
+      vi.mocked(searchRoadmaps).mockResolvedValueOnce(
+        results.map((roadmap) => ({
+          ...roadmap,
+          sourceId: 'intermediate',
+          source: { author: { name: 'Contributor' }, href },
+          author: { id: 'learner', name: 'Learner' },
+          originalAuthor: { id: 'dev-roadmap', name: 'Dev Roadmap' },
+        })),
+      )
+      render(await RoadmapsPage({}))
+      for (const roadmap of roadmaps) {
+        const card = screen
+          .getByRole('link', { name: roadmap.title })
+          .closest<HTMLElement>('[data-slot="card"]')!
+        expect(card).toHaveTextContent('By Learner · Forked from Contributor')
+        const sourceLink = within(card).queryByRole('link', {
+          name: 'Forked from Contributor',
+        })
+        if (href) {
+          expect(sourceLink).toHaveAttribute('href', href)
+        } else {
+          expect(sourceLink).not.toBeInTheDocument()
+          expect(
+            within(card).getByText('Forked from Contributor'),
+          ).toBeVisible()
+        }
+        expect(card.querySelector('a a')).toBeNull()
+        expect(
+          within(card).queryByText(/Original author:/),
+        ).not.toBeInTheDocument()
+        expect(within(card).queryByText(/Dev Roadmap/)).not.toBeInTheDocument()
+      }
+    },
+  )
+
+  it.each(['/roadmaps/intermediate', null])(
+    'uses the same source attribution on detail pages (%s)',
+    async (href) => {
+      const original = await getRoadmap('frontend')
+      vi.mocked(getRoadmap).mockResolvedValueOnce({
+        ...original,
+        sourceId: 'intermediate',
+        source: { author: { name: 'Contributor' }, href },
+      })
+      render(await RoadmapPage({ params: Promise.resolve({ id: 'frontend' }) }))
+      expect(screen.getByText('Forked from Contributor')).toBeVisible()
+      const descriptionRow = screen.getByText(
+        frontendRoadmap.description,
+      ).parentElement!
+      expect(
+        within(descriptionRow).getByText('Forked from Contributor'),
+      ).toBeVisible()
+      const sourceLink = screen.queryByRole('link', {
+        name: 'Forked from Contributor',
+      })
+      if (href) {
+        expect(sourceLink).toHaveAttribute('href', href)
+      } else {
+        expect(sourceLink).not.toBeInTheDocument()
+      }
+      expect(screen.queryByText(/Original author:/)).not.toBeInTheDocument()
+    },
+  )
+
+  it('renders unavailable source attribution without a link', () => {
+    render(<ForkAttribution source={null} />)
+    expect(screen.getByText('Forked from Unknown author')).toBeVisible()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it.each(roadmaps)('renders the $title route', async (roadmap) => {
     render(await RoadmapPage({ params: Promise.resolve({ id: roadmap.id }) }))
+    const title = screen.getByRole('heading', { level: 1, name: roadmap.title })
+    expect(title).toBeVisible()
+    for (const tag of roadmap.tags) {
+      expect(
+        within(title.parentElement!).getByText(tag, { exact: true }),
+      ).toBeVisible()
+    }
+    const descriptionRow = screen.getByText(roadmap.description).parentElement!
+    expect(within(descriptionRow).getByText('By Dev Roadmap')).toBeVisible()
     expect(
-      screen.getByRole('heading', { level: 1, name: roadmap.title }),
-    ).toBeVisible()
+      screen.queryByText('public', { exact: true }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Roadmaps' })).toHaveAttribute(
       'href',
       '/roadmaps',
@@ -81,235 +272,127 @@ describe('Roadmap pages', () => {
   })
 })
 
-function FrontendRoadmap() {
+function FrontendRoadmap({
+  initialProgress,
+  canLearn = false,
+}: { initialProgress?: LearningProgress; canLearn?: boolean } = {}) {
   return (
     <main>
-      <Roadmap roadmap={frontendRoadmap} />
+      <Roadmap
+        roadmap={frontendRoadmap}
+        initialProgress={initialProgress}
+        canLearn={canLearn}
+      />
     </main>
   )
 }
 
 describe('Roadmap', () => {
-  it('finishes below 100%, confirms undoing a required topic, and resets individual topics', async () => {
-    const nodes = Object.fromEntries(
-      [
-        'web-foundations',
-        'html',
-        'css',
-        'javascript',
-        'typescript',
-        'react',
-        'react-testing',
-        'performance',
-        'deployment',
-      ].map((id) => [id, 'completed']),
-    )
-    localStorage.setItem(
-      'dev-roadmap:progress:v1:frontend',
-      JSON.stringify({ started: true, nodes }),
-    )
+  it('keeps public previews read-only and links to sign-in', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
     render(<FrontendRoadmap />)
-    expect(screen.getByText('Completed')).toBeVisible()
-    expect(screen.getByText('50% completed')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
-    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'Mark not completed' }),
-    )
-    let confirmation = await screen.findByRole('alertdialog')
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Confirm change' }),
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    )
-    expect(within(sheet).getByText('In progress')).toBeVisible()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Reset topic' }))
-    confirmation = await screen.findByRole('alertdialog')
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Cancel' }),
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    )
-    expect(within(sheet).getByText('In progress')).toBeVisible()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Reset topic' }))
-    confirmation = await screen.findByRole('alertdialog')
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Confirm change' }),
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    )
-    expect(within(sheet).getByText('Not started')).toBeVisible()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    )
-    expect(screen.getByText('44% completed')).toBeVisible()
-    expect(screen.getByText('In progress')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
     expect(
-      within(await screen.findByRole('dialog', { name: 'HTML' })).getByText(
-        'In progress',
-      ),
-    ).toBeVisible()
-  })
-
-  it('isolates roadmap progress and responds to changes from another tab', async () => {
-    const view = render(<FrontendRoadmap />)
-    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
-    view.rerender(
-      <Roadmap
-        roadmap={roadmaps.find((roadmap) => roadmap.id === 'backend')!}
-      />,
-    )
-    expect(screen.getByRole('button', { name: 'Start learning' })).toBeVisible()
-    view.rerender(<FrontendRoadmap />)
+      screen.getByRole('link', { name: 'Sign in to learn' }),
+    ).toHaveAttribute('href', '/sign-in?next=%2Froadmaps%2Ffrontend')
     expect(
       screen.queryByRole('button', { name: 'Start learning' }),
     ).not.toBeInTheDocument()
-    localStorage.setItem(
-      'dev-roadmap:progress:v1:frontend',
-      JSON.stringify({ started: true, nodes: { html: 'completed' } }),
-    )
-    fireEvent(
-      window,
-      new StorageEvent('storage', { key: 'dev-roadmap:progress:v1:frontend' }),
-    )
-    expect(screen.getByText('6% completed')).toBeVisible()
-  })
-
-  it('keeps tracking in memory and warns when saving to storage fails', async () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Quota exceeded', 'QuotaExceededError')
-    })
-    render(
-      <Roadmap roadmap={{ ...frontendRoadmap, id: 'storage-unavailable' }} />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Browser storage is unavailable',
-    )
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
     const sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'Mark completed' }),
-    )
-    expect(within(sheet).getByText('Completed')).toBeVisible()
-  })
-
-  it('browses without starting, tracks opened topics after starting, and restores saved progress', async () => {
-    const view = render(<FrontendRoadmap />)
-    expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
-    let sheet = await screen.findByRole('dialog', { name: 'HTML' })
     expect(
       within(sheet).queryByRole('button', { name: 'Mark completed' }),
     ).not.toBeInTheDocument()
-    expect(localStorage.getItem('dev-roadmap:progress:v1:frontend')).toBeNull()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    )
+    expect(fetch).not.toHaveBeenCalled()
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
-    expect(screen.getByText('0% completed')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
-    sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    expect(within(sheet).getByText('In progress')).toBeVisible()
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'Mark completed' }),
-    )
-    expect(within(sheet).getByText('Completed')).toBeVisible()
-    view.unmount()
-    render(<FrontendRoadmap />)
+  it('restores database progress and confirms undoing completion', async () => {
+    const initialProgress: LearningProgress = {
+      started: true,
+      nodes: { html: 'completed' },
+    }
+    const fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ started: true, nodes: { html: 'in-progress' } }),
+    }))
+    vi.stubGlobal('fetch', fetch)
+    render(<FrontendRoadmap initialProgress={initialProgress} canLearn />)
     expect(screen.getByText('6% completed')).toBeVisible()
-    expect(
-      screen.getByRole('button', { name: 'HTML' }).closest('article'),
-    ).toHaveAttribute('data-node-status', 'completed')
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
-    sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    expect(within(sheet).getByText('Completed')).toBeVisible()
-  })
-
-  it('marks skipped topics completed without confirmation', async () => {
-    render(<FrontendRoadmap />)
-    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
     const sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Skip topic' }))
-    expect(within(sheet).getByText('Skipped')).toBeVisible()
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'Mark completed' }),
-    )
     expect(within(sheet).getByText('Completed')).toBeVisible()
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  })
-
-  it('requires confirmation to undo completion, skip completed topics, or reset a roadmap', async () => {
-    render(<FrontendRoadmap />)
-    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
-    fireEvent.click(screen.getByRole('button', { name: 'HTML' }))
-    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
-    fireEvent.click(
-      within(sheet).getByRole('button', { name: 'Mark completed' }),
-    )
+    expect(fetch).not.toHaveBeenCalled()
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'Mark not completed' }),
     )
-    let confirmation = await screen.findByRole('alertdialog', {
-      name: 'Change topic progress?',
-    })
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Cancel' }),
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    )
-    expect(within(sheet).getByText('Completed')).toBeVisible()
-
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Skip topic' }))
-    confirmation = await screen.findByRole('alertdialog')
+    const confirmation = await screen.findByRole('alertdialog')
     fireEvent.click(
       within(confirmation).getByRole('button', { name: 'Confirm change' }),
     )
     await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      expect(within(sheet).getByText('In progress')).toBeVisible(),
     )
-    expect(within(sheet).getByText('Skipped')).toBeVisible()
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/roadmaps/frontend',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'node',
+          nodeId: 'html',
+          status: 'in-progress',
+        }),
+      }),
     )
-    expect(screen.getByText('0% completed')).toBeVisible()
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }))
-    confirmation = await screen.findByRole('alertdialog', {
-      name: 'Reset roadmap progress?',
-    })
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Cancel' }),
+  it('shows save errors without pretending unsaved progress was persisted', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        json: async () => ({ error: 'Unable to save progress.' }),
+      })),
     )
-    await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Start learning' }),
-    ).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }))
-    confirmation = await screen.findByRole('alertdialog')
+    render(<FrontendRoadmap canLearn />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveAttribute('data-slot', 'alert')
+    expect(alert).toHaveTextContent('Unable to save progress.')
+    expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start learning' })).toBeEnabled()
+  })
+
+  it('waits for the server to confirm starting and resets through the API', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ started: true, nodes: {} }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ started: false, nodes: {} }),
+      })
+    vi.stubGlobal('fetch', fetch)
+    render(<FrontendRoadmap canLearn />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    await waitFor(() => expect(screen.getByText('0% completed')).toBeVisible())
+    const reset = await screen.findByRole('button', { name: 'Reset progress' })
+    await waitFor(() => expect(reset).toBeEnabled())
+    fireEvent.click(reset)
+    const confirmation = await screen.findByRole('alertdialog')
     fireEvent.click(
       within(confirmation).getByRole('button', { name: 'Reset roadmap' }),
     )
     await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      expect(
+        screen.getByRole('button', { name: 'Start learning' }),
+      ).toBeVisible(),
     )
-    expect(screen.getByRole('button', { name: 'Start learning' })).toBeVisible()
-    expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'HTML' }).closest('article'),
-    ).toHaveAttribute('data-node-status', 'not-started')
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/roadmaps/frontend',
+      expect.objectContaining({ body: JSON.stringify({ action: 'reset' }) }),
+    )
   })
 
   it('renders structured learning material without an editable surface', async () => {

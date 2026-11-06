@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { roadmaps } from '@/lib/roadmap/fixtures'
 import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
+import { signInAndFork } from './auth'
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -13,8 +14,11 @@ for (const viewport of [
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport)
-    await page.goto('/roadmaps/frontend')
+    await signInAndFork(page, 'frontend')
     await page.getByRole('button', { name: 'Start learning' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Reset progress' }),
+    ).toBeEnabled()
     const canvas = page.getByRole('region', { name: 'Roadmap canvas' })
     const panel = page.locator('[data-roadmap-maximized]')
     const initialBounds = (await canvas.boundingBox())!
@@ -129,7 +133,7 @@ for (const viewport of [
       page,
     }, testInfo) => {
       await page.setViewportSize(viewport)
-      await page.goto(`/roadmaps/${roadmap.id}`)
+      const forkId = await signInAndFork(page, roadmap.id)
       await expect(page.getByText('0% completed', { exact: true })).toHaveCount(
         0,
       )
@@ -197,20 +201,13 @@ for (const viewport of [
         const nextId: string | undefined = node.next?.required?.id
         node = roadmap.nodes.find((topic) => topic.id === nextId)
       }
-      await page.evaluate(
-        ({ id, required }) => {
-          localStorage.setItem(
-            `dev-roadmap:progress:v1:${id}`,
-            JSON.stringify({
-              started: true,
-              nodes: Object.fromEntries(
-                required.map((nodeId) => [nodeId, 'completed']),
-              ),
-            }),
-          )
-        },
-        { id: roadmap.id, required },
-      )
+      for (const nodeId of required) {
+        const response = await page.request.patch(`/api/roadmaps/${forkId}`, {
+          headers: { origin: process.env.BETTER_AUTH_URL! },
+          data: { action: 'node', nodeId, status: 'completed' },
+        })
+        expect(response.ok()).toBe(true)
+      }
       await page.reload()
       await expect(page.getByText('Completed', { exact: true })).toBeVisible()
       await expect(
@@ -307,7 +304,7 @@ test('shows the product heading', async ({ page }) => {
   const header = page.getByRole('banner')
 
   await expect(header.getByText('DevRoadmap', { exact: true })).toBeVisible()
-  await expect(header.getByRole('button', { name: 'Log in' })).toBeVisible()
+  await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
   await expect(
     page.getByRole('heading', { level: 1, name: 'Welcome to DevRoadmap' }),
   ).toBeVisible()
@@ -337,8 +334,13 @@ for (const viewport of [
     ).toBeLessThanOrEqual(viewport.width)
 
     for (const roadmap of roadmaps) {
-      const card = page.getByRole('link', { name: roadmap.title, exact: true })
-      await expect(card).toContainText(`${roadmap.nodes.length} topics`)
+      const card = page.locator(
+        `a[href="/roadmaps/${roadmap.id}"][aria-labelledby]`,
+      )
+      await expect(card).toHaveAccessibleName(roadmap.title)
+      await expect(card.locator('..')).toContainText(
+        `${roadmap.nodes.length} topics`,
+      )
       await card.click()
       await expect(page).toHaveURL(`/roadmaps/${roadmap.id}`)
       await page.reload()

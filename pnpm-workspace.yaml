@@ -1,6 +1,7 @@
 minimumReleaseAge: 1440
 
 allowBuilds:
+  '@embedded-postgres/darwin-arm64': false
   esbuild: true
   sharp: false
   unrs-resolver: false

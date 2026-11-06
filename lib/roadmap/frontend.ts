@@ -3,6 +3,8 @@ import { lesson } from './fixtures/lesson'
 
 export const frontendRoadmap = {
   id: 'frontend',
+  authorId: 'dev-roadmap',
+  tags: ['frontend', 'html', 'css', 'javascript', 'typescript'],
   title: 'Frontend Development',
   description:
     'Learn how to build modern web applications using HTML, CSS, JavaScript, and React.',

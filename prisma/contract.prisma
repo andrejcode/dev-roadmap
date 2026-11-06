@@ -1,1 +1,107 @@
 // use prisma-8
+
+model User {
+	id String @id
+	name String
+	email String @unique
+	emailVerified Boolean @default(false)
+	image String?
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	@@map("user")
+}
+
+model Session {
+	id String @id
+	token String @unique
+	expiresAt TimestamptzJsDate(3)
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	ipAddress String?
+	userAgent String?
+	userId String
+	user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+	@@index([userId])
+	@@map("session")
+}
+
+model Account {
+	id String @id
+	accountId String
+	providerId String
+	userId String
+	user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+	accessToken String?
+	refreshToken String?
+	idToken String?
+	accessTokenExpiresAt TimestamptzJsDate(3)?
+	refreshTokenExpiresAt TimestamptzJsDate(3)?
+	scope String?
+	password String?
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	@@unique([providerId, accountId])
+	@@index([userId])
+	@@map("account")
+}
+
+model Verification {
+	id String @id
+	identifier String
+	value String
+	expiresAt TimestamptzJsDate(3)
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	@@index([identifier])
+	@@map("verification")
+}
+
+model RateLimit {
+	id String @id
+	key String @unique
+	count Int
+	lastRequest BigInt
+	@@map("rate_limit")
+}
+
+model Roadmap {
+	id String @id
+	title String
+	description String
+	definition Json
+	tags String[]
+	visibility String @default("private")
+	authorId String
+	author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+	sourceId String?
+	source Roadmap? @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+	originalAuthorId String
+	originalAuthor User @relation(fields: [originalAuthorId], references: [id], onDelete: Restrict)
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	@@unique([authorId, sourceId])
+	@@index([visibility, title])
+	@@index([sourceId])
+	@@map("roadmap")
+}
+
+model Learning {
+	id String @id
+	roadmapId String @unique
+	roadmap Roadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+	started Boolean @default(false)
+	createdAt temporal.CreatedAtJsDate
+	updatedAt temporal.UpdatedAtJsDate
+	@@map("learning")
+}
+
+model NodeProgress {
+	id String @id
+	learningId String
+	learning Learning @relation(fields: [learningId], references: [id], onDelete: Cascade)
+	nodeId String
+	status String
+	updatedAt temporal.UpdatedAtJsDate
+	@@unique([learningId, nodeId])
+	@@map("node_progress")
+}

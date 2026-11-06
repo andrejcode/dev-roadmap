@@ -3,6 +3,8 @@ import { lesson } from './lesson'
 
 export const backendRoadmap = {
   id: 'backend',
+  authorId: 'dev-roadmap',
+  tags: ['backend', 'javascript', 'typescript', 'sql', 'devops'],
   title: 'Backend Development',
   description:
     'Learn to build secure, reliable APIs with Node.js, TypeScript, PostgreSQL, and production-ready practices.',

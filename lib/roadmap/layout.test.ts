@@ -13,6 +13,8 @@ function node(id: string, next?: RoadmapNode['next']): RoadmapNode {
 function roadmap(nodes: RoadmapNode[]): RoadmapDefinition {
   return {
     id: 'test',
+    authorId: 'dev-roadmap',
+    tags: [],
     title: 'Test',
     description: 'Test',
     entryNodeId: 'entry',

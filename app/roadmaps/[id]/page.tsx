@@ -1,9 +1,19 @@
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
 
 import { Roadmap } from '@/components/roadmap'
-import { roadmaps } from '@/lib/roadmap/fixtures'
+import { ForkControls } from '@/components/roadmap/fork-controls'
+import { ForkAttribution } from '@/components/roadmap/fork-attribution'
+import { Badge } from '@/components/ui/badge'
+import { auth } from '@/lib/auth'
+import {
+  getRoadmap,
+  getLearningProgress,
+  RoadmapError,
+} from '@/lib/roadmap/service'
+import { db } from '@/prisma/db'
 
 export default async function RoadmapPage({
   params,
@@ -11,18 +21,39 @@ export default async function RoadmapPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const roadmap = roadmaps.find((definition) => definition.id === id)
-
-  if (!roadmap) {
-    notFound()
-  }
+  const session = await auth.api.getSession({ headers: await headers() })
+  const record = await getRoadmap(id, session?.user.id).catch(
+    (error: unknown) => {
+      if (error instanceof RoadmapError && error.status === 404) {
+        notFound()
+      }
+      throw error
+    },
+  )
+  const owned = record.authorId === session?.user.id
+  const canLearn = owned && Boolean(record.sourceId)
+  const progress = canLearn
+    ? await getLearningProgress(id, session!.user.id)
+    : undefined
+  const existingFork =
+    session && !owned
+      ? await db.orm.public.Roadmap.where({
+          sourceId: id,
+          authorId: session.user.id,
+        })
+          .select('id')
+          .first()
+      : null
 
   return (
     <main
       data-roadmap-page
-      className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto has-data-[roadmap-maximized=true]:overflow-clip"
     >
-      <div data-roadmap-chrome className="shrink-0 px-4 pt-4 sm:px-6">
+      <div
+        data-roadmap-chrome
+        className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4 sm:px-6"
+      >
         <Link
           href="/roadmaps"
           className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
@@ -31,7 +62,44 @@ export default async function RoadmapPage({
           Roadmaps
         </Link>
       </div>
-      <Roadmap key={roadmap.id} roadmap={roadmap} />
+      <Roadmap
+        key={id}
+        roadmap={record.definition}
+        initialProgress={progress}
+        canLearn={canLearn}
+        signedIn={Boolean(session)}
+        headerActions={
+          <ForkControls
+            id={id}
+            signedIn={Boolean(session)}
+            owned={owned}
+            visibility={record.visibility}
+            existingForkId={existingFork?.id}
+          />
+        }
+        titleMetadata={
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {owned && <Badge variant="outline">{record.visibility}</Badge>}
+            {record.tags.map((tag) => (
+              <Badge key={tag} variant="secondary">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        }
+        descriptionMetadata={
+          (!owned || record.sourceId) && (
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              {!owned && (
+                <span className="wrap-break-word">
+                  By {record.author?.name ?? 'Unknown author'}
+                </span>
+              )}
+              {record.sourceId && <ForkAttribution source={record.source} />}
+            </div>
+          )
+        }
+      />
     </main>
   )
 }
