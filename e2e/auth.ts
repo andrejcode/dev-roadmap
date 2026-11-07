@@ -1,6 +1,6 @@
-import { randomInt, randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { hashPassword } from 'better-auth/crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 
 export async function createLearner(page: Page, name = 'Test Learner') {

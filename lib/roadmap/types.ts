@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+
 import type { RoadmapTag } from './tags'
 
 export type Orientation = 'up' | 'right' | 'down' | 'left'

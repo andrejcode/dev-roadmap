@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, type CSSProperties } from 'react'
 import { Check, Circle, Clock3, RotateCcw, SkipForward } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 
 import { TopicContent } from '@/components/roadmap/topic-content'
 import {

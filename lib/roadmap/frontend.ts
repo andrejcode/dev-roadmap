@@ -1,5 +1,5 @@
-import type { RoadmapDefinition } from './types'
 import { lesson } from './fixtures/lesson'
+import type { RoadmapDefinition } from './types'
 
 export const frontendRoadmap = {
   id: 'frontend',

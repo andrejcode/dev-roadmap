@@ -17,6 +17,20 @@ const eslintConfig = defineConfig([
       'array-callback-return': ['error', { checkForEach: true }],
       curly: ['error', 'all'],
       eqeqeq: ['error', 'always'],
+      'import/newline-after-import': 'error',
+      'import/order': [
+        'error',
+        {
+          groups: [
+            ['builtin', 'external'],
+            ['internal', 'parent', 'sibling', 'index'],
+          ],
+          pathGroups: [{ pattern: '@/**', group: 'internal' }],
+          pathGroupsExcludedImportTypes: ['builtin'],
+          'newlines-between': 'always',
+          alphabetize: { order: 'asc', caseInsensitive: true },
+        },
+      ],
       'no-constant-binary-expression': 'error',
       'no-duplicate-imports': 'error',
       'no-unreachable-loop': 'error',

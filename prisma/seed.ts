@@ -1,5 +1,5 @@
-import { roadmaps } from '../lib/roadmap/fixtures'
 import { authPool, db } from './db'
+import { roadmaps } from '../lib/roadmap/fixtures'
 
 const authorId = 'dev-roadmap'
 

@@ -1,10 +1,9 @@
-import Link from 'next/link'
 import { headers } from 'next/headers'
-
-import { auth } from '@/lib/auth'
+import Link from 'next/link'
 
 import { AccountMenu } from './account-menu'
 import { ModeToggle } from './mode-toggle'
+import { auth } from '@/lib/auth'
 
 export async function Header() {
   const session = await auth.api.getSession({ headers: await headers() })

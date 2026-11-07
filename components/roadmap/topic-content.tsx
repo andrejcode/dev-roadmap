@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
 import type { JSONContent } from '@tiptap/core'
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react'
 import { ExternalLink } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 
 import {
   AlertDialog,

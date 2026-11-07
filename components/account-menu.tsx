@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import {
   CircleAlert,
   CircleUserRound,
@@ -11,10 +10,10 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 
-import { authClient } from '@/lib/auth-client'
-import { Button, buttonVariants } from '@/components/ui/button'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +22,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { authClient } from '@/lib/auth-client'
 
 export function AccountMenu({ user }: { user: { name: string } | null }) {
   const router = useRouter()

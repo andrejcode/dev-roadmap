@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { auth } from '@/lib/auth'
 
-import { authPool, db } from '@/prisma/db'
 import {
   changeVisibility,
   forkRoadmap,
@@ -10,6 +8,8 @@ import {
   searchRoadmaps,
   updateLearningProgress,
 } from './service'
+import { auth } from '@/lib/auth'
+import { authPool, db } from '@/prisma/db'
 
 let learnerId: string
 let otherId: string

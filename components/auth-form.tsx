@@ -1,18 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { LogIn, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LogIn, UserPlus } from 'lucide-react'
+import { useState } from 'react'
 
-import { authClient } from '@/lib/auth-client'
-import { safeReturnPath } from '@/lib/auth-navigation'
-import {
-  PASSWORD_REQUIREMENTS,
-  signInSchema,
-  signUpSchema,
-  type AuthField,
-} from '@/lib/auth-validation'
 import { Button } from '@/components/ui/button'
 import {
   Field,
@@ -22,6 +14,14 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { authClient } from '@/lib/auth-client'
+import { safeReturnPath } from '@/lib/auth-navigation'
+import {
+  PASSWORD_REQUIREMENTS,
+  signInSchema,
+  signUpSchema,
+  type AuthField,
+} from '@/lib/auth-validation'
 
 export type AuthPage = 'sign-in' | 'sign-up'
 

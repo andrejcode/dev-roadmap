@@ -2,8 +2,8 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
 
-import { authPool } from '@/prisma/db'
 import { passwordSchema, signUpSchema } from './auth-validation'
+import { authPool } from '@/prisma/db'
 
 export const auth = betterAuth({
   appName: 'DevRoadmap',

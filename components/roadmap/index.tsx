@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
 import { CircleAlert, Play, RotateCcw } from 'lucide-react'
 import Link from 'next/link'
+import { useState, type ReactNode } from 'react'
 
 import { RoadmapCanvas } from '@/components/roadmap/roadmap-canvas'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +18,6 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import {

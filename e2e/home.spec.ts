@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+import { signInAndFork } from './auth'
 import { roadmaps } from '@/lib/roadmap/fixtures'
 import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
-import { signInAndFork } from './auth'
 
 for (const viewport of [
   { width: 1440, height: 900 },

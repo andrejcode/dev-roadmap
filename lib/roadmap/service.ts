@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import { or } from '@prisma/orm-postgres/orm-client'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
-import { db } from '@/prisma/db'
 import { EMPTY_PROGRESS, type LearningProgress } from './progress'
 import { ROADMAP_TAGS, type RoadmapTag } from './tags'
 import type { RoadmapDefinition } from './types'
+import { db } from '@/prisma/db'
 
 export class RoadmapError extends Error {
   constructor(
