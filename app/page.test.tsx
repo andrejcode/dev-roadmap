@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Children, isValidElement, type ComponentProps } from 'react'
 import type * as NextNavigation from 'next/navigation'
 
 import { TopicContent } from '@/components/roadmap/topic-content'
@@ -243,7 +244,24 @@ describe('Roadmap pages', () => {
   })
 
   it.each(roadmaps)('renders the $title route', async (roadmap) => {
-    render(await RoadmapPage({ params: Promise.resolve({ id: roadmap.id }) }))
+    const page = await RoadmapPage({
+      params: Promise.resolve({ id: roadmap.id }),
+    })
+    const component = Children.toArray(page.props.children).find(
+      (child) => isValidElement(child) && child.type === Roadmap,
+    )
+    if (!isValidElement<ComponentProps<typeof Roadmap>>(component)) {
+      throw new Error('Expected the roadmap client component.')
+    }
+    expect(component.props.titleMetadata).toHaveProperty(
+      'key',
+      'title-metadata',
+    )
+    expect(component.props.descriptionMetadata).toHaveProperty(
+      'key',
+      'description-metadata',
+    )
+    render(page)
     const title = screen.getByRole('heading', { level: 1, name: roadmap.title })
     expect(title).toBeVisible()
     for (const tag of roadmap.tags) {

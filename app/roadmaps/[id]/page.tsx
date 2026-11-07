@@ -78,7 +78,10 @@ export default async function RoadmapPage({
           />
         }
         titleMetadata={
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div
+            key="title-metadata"
+            className="flex min-w-0 flex-wrap items-center gap-2"
+          >
             {owned && <Badge variant="outline">{record.visibility}</Badge>}
             {record.tags.map((tag) => (
               <Badge key={tag} variant="secondary">
@@ -89,7 +92,10 @@ export default async function RoadmapPage({
         }
         descriptionMetadata={
           (!owned || record.sourceId) && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <div
+              key="description-metadata"
+              className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground"
+            >
               {!owned && (
                 <span className="wrap-break-word">
                   By {record.author?.name ?? 'Unknown author'}
