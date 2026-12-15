@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Pencil } from 'lucide-react'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -31,7 +31,7 @@ export default async function RoadmapPage({
     },
   )
   const owned = record.authorId === session?.user.id
-  const canLearn = owned && Boolean(record.sourceId)
+  const canLearn = owned
   const progress = canLearn
     ? await getLearningProgress(id, session!.user.id)
     : undefined
@@ -61,6 +61,15 @@ export default async function RoadmapPage({
           <ArrowLeft className="size-4" aria-hidden="true" />
           Roadmaps
         </Link>
+        {owned && (
+          <Link
+            href={`/roadmaps/${encodeURIComponent(id)}/edit`}
+            className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            <Pencil className="size-4" aria-hidden="true" />
+            Edit roadmap
+          </Link>
+        )}
       </div>
       <Roadmap
         key={id}

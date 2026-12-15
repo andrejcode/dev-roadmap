@@ -41,12 +41,14 @@ export function RoadmapNodeCard({
   status,
   onOpen,
   onStatusChange,
+  disabled = false,
 }: {
   node: PositionedNode
   started: boolean
   status: NodeStatus
   onOpen: () => void
   onStatusChange: (status: NodeStatus) => void
+  disabled?: boolean
 }) {
   const [pendingStatus, setPendingStatus] = useState<NodeStatus | null>(null)
   const StatusIcon = STATUS_ICONS[status]
@@ -83,6 +85,7 @@ export function RoadmapNodeCard({
       >
         <h2 className="size-full min-w-0 text-lg leading-tight font-medium wrap-anywhere">
           <SheetTrigger
+            disabled={disabled}
             title={`${node.title}: ${STATUS_LABELS[status]}`}
             aria-label={node.title}
             className="relative flex size-full scroll-m-3 cursor-pointer items-center justify-center rounded-lg px-6 py-1 text-center transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:py-2"

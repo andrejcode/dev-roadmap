@@ -181,6 +181,7 @@ export function Roadmap({
       <RoadmapCanvas
         roadmap={roadmap}
         progress={progress}
+        pending={learning.pending}
         onNodeOpen={learning.openNode}
         onNodeStatusChange={learning.setNodeStatus}
       />

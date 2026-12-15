@@ -15,9 +15,11 @@ import RoadmapPage from './roadmaps/[id]/page'
 import RoadmapsPage from './roadmaps/page'
 import { AccountMenu } from '@/components/account-menu'
 import { Roadmap } from '@/components/roadmap'
+import { EditorNodeCard } from '@/components/roadmap/editor-node-card'
 import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { ForkControls } from '@/components/roadmap/fork-controls'
 import { TopicContent } from '@/components/roadmap/topic-content'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { authClient } from '@/lib/auth-client'
 import { roadmaps } from '@/lib/roadmap/fixtures'
 import { frontendRoadmap } from '@/lib/roadmap/fixtures/frontend'
@@ -76,6 +78,36 @@ function coordinate(node: HTMLElement, axis: 'x' | 'y') {
     node.style.getPropertyValue(`--roadmap-node-${axis}`),
   )
 }
+
+describe('editor topic limit', () => {
+  it('disables adding without disabling editing an existing topic', () => {
+    const onEdit = vi.fn()
+    render(
+      <TooltipProvider>
+        <EditorNodeCard
+          node={{
+            id: 'entry',
+            title: 'Entry',
+            description: '',
+            x: 0,
+            y: 0,
+            position: { row: 0, column: 0 },
+          }}
+          sides={['up']}
+          disabled={false}
+          addDisabled
+          onEdit={onEdit}
+          onAdd={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Add topic up of Entry' }),
+    ).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit topic: Entry' }))
+    expect(onEdit).toHaveBeenCalledOnce()
+  })
+})
 
 describe('Home', () => {
   it('welcomes visitors and links to the roadmap catalog', () => {
@@ -378,6 +410,43 @@ describe('Roadmap', () => {
     expect(alert).toHaveTextContent('Unable to save progress.')
     expect(screen.queryByText('0% completed')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start learning' })).toBeEnabled()
+  })
+
+  it('keeps topic sheets closed until starting learning is persisted', async () => {
+    let finishStart!: (response: {
+      ok: boolean
+      json: () => Promise<LearningProgress>
+    }) => void
+    const startResponse = new Promise<{
+      ok: boolean
+      json: () => Promise<LearningProgress>
+    }>((resolve) => {
+      finishStart = resolve
+    })
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(() => startResponse)
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ started: true, nodes: { html: 'in-progress' } }),
+      })
+    vi.stubGlobal('fetch', fetch)
+    render(<FrontendRoadmap canLearn />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start learning' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    const topic = screen.getByRole('button', { name: 'HTML' })
+    expect(topic).toBeDisabled()
+    fireEvent.click(topic)
+    expect(
+      screen.queryByRole('dialog', { name: 'HTML' }),
+    ).not.toBeInTheDocument()
+    finishStart({ ok: true, json: async () => ({ started: true, nodes: {} }) })
+    await waitFor(() => expect(topic).toBeEnabled())
+    fireEvent.click(topic)
+    const sheet = await screen.findByRole('dialog', { name: 'HTML' })
+    await waitFor(() =>
+      expect(within(sheet).getByText('In progress')).toBeVisible(),
+    )
   })
 
   it('waits for the server to confirm starting and resets through the API', async () => {

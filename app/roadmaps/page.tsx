@@ -1,11 +1,11 @@
-import { ArrowUpRight, Search } from 'lucide-react'
+import { ArrowUpRight, Plus, Search } from 'lucide-react'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -74,6 +74,13 @@ export default async function RoadmapsPage({
         <h1 className="font-heading text-2xl font-semibold">
           {mine ? 'My roadmaps' : 'Roadmaps'}
         </h1>
+        <Link
+          href="/roadmaps/new"
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          <Plus data-icon="inline-start" />
+          Create roadmap
+        </Link>
         <NavigationMenu aria-label="Roadmap views">
           <NavigationMenuList className="gap-1">
             <NavigationMenuItem>

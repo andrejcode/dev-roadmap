@@ -2,10 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import {
   changeVisibility,
+  createRoadmap,
   forkRoadmap,
   getLearningProgress,
   getRoadmap,
   searchRoadmaps,
+  saveRoadmap,
+  readRoadmapBody,
   updateLearningProgress,
 } from './service'
 import { auth } from '@/lib/auth'
@@ -181,6 +184,137 @@ describe('database roadmap workflow', () => {
         status: 'invalid',
       }),
     ).rejects.toThrow()
+  })
+})
+
+describe('roadmap editing', () => {
+  it('bounds request bodies even with a misleading content length', async () => {
+    const request = (body: string, length: string) =>
+      new Request('https://example.com/api/roadmaps', {
+        method: 'POST',
+        headers: { 'content-length': length },
+        body,
+      })
+    expect(await readRoadmapBody(request('{"title":"Roadmap"}', '19'))).toEqual(
+      { title: 'Roadmap' },
+    )
+    await expect(
+      readRoadmapBody(request('{}', '8000001')),
+    ).rejects.toMatchObject({ status: 413 })
+    await expect(
+      readRoadmapBody(request('a'.repeat(8000001), '1')),
+    ).rejects.toMatchObject({ status: 413 })
+    await expect(readRoadmapBody(request('{', '1'))).rejects.toBeInstanceOf(
+      SyntaxError,
+    )
+  })
+  it('creates private originals, validates saves, authorizes owners, and resets only the changed copy', async () => {
+    const draft = {
+      title: 'My original',
+      description: '',
+      tags: ['frontend'],
+      visibility: 'private',
+      entryNodeId: 'entry',
+      nodes: [{ id: 'entry', title: 'Start', description: '' }],
+    }
+    const id = await createRoadmap(learnerId, draft)
+    const original = await getRoadmap(id, learnerId)
+    expect(original).toMatchObject({
+      sourceId: null,
+      authorId: learnerId,
+      originalAuthorId: learnerId,
+    })
+    await expect(getRoadmap(id, otherId)).rejects.toMatchObject({ status: 404 })
+    const command = {
+      draft: { ...draft, title: 'Edited original' },
+      version: original.updatedAt.toISOString(),
+      resetProgress: true,
+    }
+    await expect(saveRoadmap(id, otherId, command)).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      saveRoadmap(id, learnerId, {
+        ...command,
+        draft: { ...draft, title: 'a'.repeat(101) },
+      }),
+    ).rejects.toThrow()
+    expect((await getRoadmap(id, learnerId)).title).toBe('My original')
+    await saveRoadmap(id, learnerId, command)
+    await expect(saveRoadmap(id, learnerId, command)).rejects.toMatchObject({
+      status: 409,
+    })
+    await changeVisibility(id, learnerId, 'public')
+    await updateLearningProgress(id, learnerId, { action: 'start' })
+    await updateLearningProgress(id, learnerId, {
+      action: 'node',
+      nodeId: 'entry',
+      status: 'completed',
+    })
+    const copyId = await forkRoadmap(id, otherId, 'private')
+    await updateLearningProgress(copyId, otherId, { action: 'start' })
+    await updateLearningProgress(copyId, otherId, {
+      action: 'node',
+      nodeId: 'entry',
+      status: 'completed',
+    })
+    const copy = await getRoadmap(copyId, otherId)
+    const edit = {
+      draft: { ...draft, title: 'Edited original' },
+      version: copy.updatedAt.toISOString(),
+      resetProgress: false,
+    }
+    await saveRoadmap(copyId, otherId, edit)
+    expect((await getLearningProgress(copyId, otherId)).nodes).toEqual({
+      entry: 'completed',
+    })
+    edit.draft.nodes[0].title = 'Changed topic'
+    await expect(saveRoadmap(copyId, otherId, edit)).rejects.toMatchObject({
+      status: 409,
+    })
+    await expect(
+      saveRoadmap(copyId, otherId, {
+        ...edit,
+        resetProgress: true,
+        draft: { ...edit.draft, nodes: [] },
+      }),
+    ).rejects.toThrow()
+    expect((await getLearningProgress(copyId, otherId)).started).toBe(true)
+    await saveRoadmap(copyId, otherId, { ...edit, resetProgress: true })
+    expect(await getLearningProgress(copyId, otherId)).toEqual({
+      started: false,
+      nodes: {},
+    })
+    expect((await getRoadmap(id)).definition.nodes[0].title).toBe('Start')
+    expect(await getLearningProgress(id, learnerId)).toEqual({
+      started: true,
+      nodes: { entry: 'completed' },
+    })
+  })
+
+  it('protects creation from anonymous and cross-origin requests', async () => {
+    const { POST } = await import('@/app/api/roadmaps/route')
+    const origin = process.env.BETTER_AUTH_URL!
+    expect(
+      (
+        await POST(
+          new Request(`${origin}/api/roadmaps`, {
+            method: 'POST',
+            headers: { origin },
+          }),
+        )
+      ).status,
+    ).toBe(401)
+    expect(
+      (
+        await POST(
+          new Request(`${origin}/api/roadmaps`, {
+            method: 'POST',
+            headers: { origin: 'https://other.example' },
+          }),
+        )
+      ).status,
+    ).toBe(403)
   })
 })
 

@@ -4,11 +4,13 @@ import { cn } from 'cn'
 import { Maximize, Minimize, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { EditorNodeCard } from '@/components/roadmap/editor-node-card'
 import { RoadmapNodeCard } from '@/components/roadmap/roadmap-node-card'
 import { Button } from '@/components/ui/button'
+import { availableSides } from '@/lib/roadmap/editor'
 import { getEdgePoints, layoutRoadmap } from '@/lib/roadmap/layout'
 import type { LearningProgress, NodeStatus } from '@/lib/roadmap/progress'
-import type { RoadmapDefinition } from '@/lib/roadmap/types'
+import type { Orientation, RoadmapDefinition } from '@/lib/roadmap/types'
 
 const MIN_ZOOM = 50
 const MAX_ZOOM = 200
@@ -27,11 +29,20 @@ export function RoadmapCanvas({
   progress,
   onNodeOpen,
   onNodeStatusChange,
+  editor,
+  pending = false,
 }: {
   roadmap: RoadmapDefinition
   progress: LearningProgress
   onNodeOpen: (id: string) => void
   onNodeStatusChange: (id: string, status: NodeStatus) => void
+  pending?: boolean
+  editor?: {
+    disabled: boolean
+    addDisabled: boolean
+    onEdit: (id: string) => void
+    onAdd: (id: string, side: Orientation) => void
+  }
 }) {
   const [zoom, setZoom] = useState(100)
   const [maximized, setMaximized] = useState(false)
@@ -104,7 +115,7 @@ export function RoadmapCanvas({
     <div
       data-roadmap-maximized={maximized}
       className={cn(
-        'flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background',
+        'flex min-h-48 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background',
         maximized && 'absolute inset-0 z-10 rounded-none border-0',
       )}
     >
@@ -202,16 +213,29 @@ export function RoadmapCanvas({
             ))}
           </svg>
 
-          {layout.nodes.map((node) => (
-            <RoadmapNodeCard
-              key={node.id}
-              node={node}
-              started={progress.started}
-              status={progress.nodes[node.id] ?? 'not-started'}
-              onOpen={() => onNodeOpen(node.id)}
-              onStatusChange={(status) => onNodeStatusChange(node.id, status)}
-            />
-          ))}
+          {layout.nodes.map((node) =>
+            editor ? (
+              <EditorNodeCard
+                key={node.id}
+                node={node}
+                sides={availableSides(roadmap, node.id)}
+                disabled={editor.disabled}
+                addDisabled={editor.addDisabled}
+                onEdit={() => editor.onEdit(node.id)}
+                onAdd={(side) => editor.onAdd(node.id, side)}
+              />
+            ) : (
+              <RoadmapNodeCard
+                key={node.id}
+                node={node}
+                started={progress.started}
+                disabled={pending}
+                status={progress.nodes[node.id] ?? 'not-started'}
+                onOpen={() => onNodeOpen(node.id)}
+                onStatusChange={(status) => onNodeStatusChange(node.id, status)}
+              />
+            ),
+          )}
         </div>
       </div>
     </div>

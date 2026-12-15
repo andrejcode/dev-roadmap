@@ -1,7 +1,9 @@
 import { or } from '@prisma/orm-postgres/orm-client'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 
+import { roadmapDraftSchema, visibilitySchema } from './editor'
 import { EMPTY_PROGRESS, type LearningProgress } from './progress'
 import { ROADMAP_TAGS, type RoadmapTag } from './tags'
 import type { RoadmapDefinition } from './types'
@@ -16,7 +18,46 @@ export class RoadmapError extends Error {
   }
 }
 
-export const visibilitySchema = z.enum(['public', 'private'])
+export async function readRoadmapBody(request: Request) {
+  const limit = 8_000_000
+  if (Number(request.headers.get('content-length')) > limit) {
+    throw new RoadmapError('Roadmap request exceeds the 8 MB size limit.', 413)
+  }
+  if (!request.body) {
+    throw new SyntaxError('Missing request body.')
+  }
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let text = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      bytes += value.byteLength
+      if (bytes > limit) {
+        await reader.cancel()
+        throw new RoadmapError(
+          'Roadmap request exceeds the 8 MB size limit.',
+          413,
+        )
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+    return JSON.parse(text + decoder.decode()) as unknown
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+export { visibilitySchema } from './editor'
+export const saveRoadmapSchema = z.object({
+  draft: roadmapDraftSchema,
+  version: z.iso.datetime(),
+  resetProgress: z.boolean(),
+})
 export const progressCommandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('start') }),
   z.object({ action: z.literal('reset') }),
@@ -192,6 +233,75 @@ export async function forkRoadmap(
   })
 }
 
+export async function createRoadmap(userId: string, input: unknown) {
+  const { visibility, ...draft } = roadmapDraftSchema.parse(input)
+  const id = randomUUID()
+  await db.transaction(async (tx) => {
+    await tx.orm.public.Roadmap.create({
+      id,
+      title: draft.title,
+      description: draft.description,
+      tags: draft.tags,
+      definition: { ...draft, id, authorId: userId },
+      visibility,
+      authorId: userId,
+      originalAuthorId: userId,
+    })
+    await tx.orm.public.Learning.create({ id: randomUUID(), roadmapId: id })
+  })
+  return id
+}
+
+export async function saveRoadmap(id: string, userId: string, input: unknown) {
+  const {
+    draft: { visibility, ...draft },
+    version,
+    resetProgress,
+  } = saveRoadmapSchema.parse(input)
+  await db.transaction(async (tx) => {
+    const record = await tx.orm.public.Roadmap.where({ id, authorId: userId })
+      .forNoKeyUpdate()
+      .first()
+    if (!record) {
+      throw new RoadmapError('Roadmap not found.', 404)
+    }
+    if (record.updatedAt.toISOString() !== version) {
+      throw new RoadmapError(
+        'This roadmap changed in another tab. Reload before editing again.',
+        409,
+      )
+    }
+    const definition = { ...draft, id, authorId: userId }
+    const changed = !isDeepStrictEqual(record.definition, definition)
+    const learning = await tx.orm.public.Learning.where({
+      roadmapId: id,
+    }).first()
+    if (changed && learning?.started && !resetProgress) {
+      throw new RoadmapError(
+        'Confirm the learning progress reset before saving.',
+        409,
+      )
+    }
+    if (changed || visibility !== record.visibility) {
+      await tx.orm.public.Roadmap.where({ id }).update({
+        title: draft.title,
+        description: draft.description,
+        tags: draft.tags,
+        definition,
+        visibility,
+      })
+    }
+    if (changed && learning) {
+      await tx.orm.public.NodeProgress.where({
+        learningId: learning.id,
+      }).deleteAll()
+      await tx.orm.public.Learning.where({ id: learning.id }).update({
+        started: false,
+      })
+    }
+  })
+}
+
 export async function changeVisibility(
   id: string,
   userId: string,
@@ -215,8 +325,8 @@ export async function getLearningProgress(
     id,
     authorId: userId,
   }).first()
-  if (!owned?.sourceId) {
-    throw new RoadmapError('Learning requires your own fork.', 404)
+  if (!owned) {
+    throw new RoadmapError('Learning requires your own roadmap.', 404)
   }
   const learning = await db.orm.public.Learning.where({ roadmapId: id }).first()
   if (!learning?.started) {
@@ -243,8 +353,8 @@ export async function updateLearningProgress(
     const roadmap = await tx.orm.public.Roadmap.where({ id, authorId: userId })
       .forNoKeyUpdate()
       .first()
-    if (!roadmap?.sourceId) {
-      throw new RoadmapError('Learning requires your own fork.', 404)
+    if (!roadmap) {
+      throw new RoadmapError('Learning requires your own roadmap.', 404)
     }
     const learning = await tx.orm.public.Learning.where({
       roadmapId: id,

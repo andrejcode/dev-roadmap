@@ -7,6 +7,8 @@ import {
   forkRoadmap,
   getLearningProgress,
   RoadmapError,
+  readRoadmapBody,
+  saveRoadmap,
   updateLearningProgress,
 } from '@/lib/roadmap/service'
 
@@ -39,7 +41,7 @@ async function handle(
         headers: { 'Cache-Control': 'private, no-store' },
       })
     }
-    const body = await request.json()
+    const body = await readRoadmapBody(request)
     if (method === 'POST') {
       const { visibility } = z
         .object({ visibility: z.enum(['public', 'private']) })
@@ -47,9 +49,27 @@ async function handle(
       const forkId = await forkRoadmap(id, session.user.id, visibility)
       return NextResponse.json({ id: forkId })
     }
-    if (body?.action === 'visibility') {
-      await changeVisibility(id, session.user.id, body.visibility)
+    if (
+      body &&
+      typeof body === 'object' &&
+      'action' in body &&
+      body.action === 'visibility'
+    ) {
+      await changeVisibility(
+        id,
+        session.user.id,
+        'visibility' in body ? body.visibility : undefined,
+      )
       return NextResponse.json({ ok: true })
+    }
+    if (
+      body &&
+      typeof body === 'object' &&
+      'action' in body &&
+      body.action === 'edit'
+    ) {
+      await saveRoadmap(id, session.user.id, body)
+      return NextResponse.json({ id })
     }
     return NextResponse.json(
       await updateLearningProgress(id, session.user.id, body),
@@ -62,7 +82,15 @@ async function handle(
       )
     }
     if (error instanceof z.ZodError || error instanceof SyntaxError) {
-      return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
+      return NextResponse.json(
+        {
+          error:
+            error instanceof z.ZodError
+              ? error.issues[0]?.message
+              : 'Invalid request.',
+        },
+        { status: 400 },
+      )
     }
     console.error('Roadmap request failed', error)
     return NextResponse.json(
