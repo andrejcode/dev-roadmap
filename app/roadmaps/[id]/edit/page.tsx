@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 
+import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { RoadmapEditor } from '@/components/roadmap/roadmap-editor'
 import { auth } from '@/lib/auth'
 import {
@@ -38,6 +39,9 @@ export default async function EditRoadmapPage({
       initial={record.definition}
       userId={session.user.id}
       initialVisibility={record.visibility}
+      attribution={
+        record.sourceId && <ForkAttribution source={record.source} />
+      }
       version={record.updatedAt.toISOString()}
       started={progress?.started}
     />

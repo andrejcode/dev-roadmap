@@ -11,6 +11,50 @@ async function selectProfileItem(page: Page, name: 'My roadmaps' | 'Sign out') {
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
+async function changeVisibility(
+  page: Page,
+  visibility: 'Public' | 'Private',
+  started = false,
+) {
+  const url = page.url()
+  await expect(
+    page.getByRole('combobox', { name: 'Visibility', exact: true }),
+  ).toHaveCount(0)
+  const actions = page.getByRole('group', { name: 'Roadmap actions' })
+  const readBounds = (await actions.boundingBox())!
+  await actions.getByRole('link', { name: 'Edit roadmap' }).click()
+  if (started) {
+    await page.getByRole('button', { name: 'Continue editing' }).click()
+  }
+  const details = actions.getByRole('button', { name: 'Details' })
+  await expect(details).toBeVisible()
+  const editBounds = (await actions.boundingBox())!
+  expect(editBounds.x + editBounds.width).toBeCloseTo(
+    readBounds.x + readBounds.width,
+  )
+  expect(editBounds.height).toEqual(readBounds.height)
+  await details.click()
+  await page.getByRole('button', { name: visibility, exact: true }).click()
+  await page.getByRole('button', { name: 'Apply details' }).click()
+  const save = actions.getByRole('button', { name: 'Save roadmap' })
+  await save.click()
+  const dialog = page.getByRole('alertdialog', {
+    name: `Make roadmap ${visibility.toLowerCase()}?`,
+  })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(save).toBeEnabled()
+  await save.click()
+  await dialog
+    .getByRole('button', { name: `Save as ${visibility.toLowerCase()}` })
+    .click()
+  await expect(page).toHaveURL(url)
+  if (started) {
+    await expect(
+      page.getByRole('button', { name: 'Reset progress' }),
+    ).toBeVisible()
+  }
+}
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 320, height: 568 },
@@ -50,29 +94,10 @@ for (const viewport of [
       expect(
         await target.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(viewport.width)
-      const visibility = target.getByRole('combobox', {
-        name: 'Visibility',
-        exact: true,
-      })
-      if (await visibility.count()) {
-        const contentBounds = (await titleRow.locator('..').boundingBox())!
-        const visibilityBounds = (await visibility.boundingBox())!
-        if (viewport.width >= 1024) {
-          expect(visibilityBounds.x).toBeGreaterThanOrEqual(
-            contentBounds.x + contentBounds.width,
-          )
-          expect(visibilityBounds.y).toBeLessThan(
-            contentBounds.y + contentBounds.height,
-          )
-          expect(visibilityBounds.y + visibilityBounds.height).toBeGreaterThan(
-            contentBounds.y,
-          )
-        } else {
-          expect(visibilityBounds.y).toBeGreaterThanOrEqual(
-            contentBounds.y + contentBounds.height,
-          )
-        }
-      }
+      const actions = target.getByRole('group', { name: 'Roadmap actions' })
+      const bounds = (await actions.boundingBox())!
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
+      expect(bounds.height).toBeLessThanOrEqual(44)
     }
     await page.goto('/roadmaps')
     const search = page.getByLabel('Search roadmaps')
@@ -292,11 +317,7 @@ for (const viewport of [
     const guest = await browser.newContext({ viewport })
     const preview = await guest.newPage()
     expect((await preview.goto(forkUrl))?.status()).toBe(404)
-    await page
-      .getByRole('combobox', { name: 'Visibility', exact: true })
-      .click()
-    await page.getByRole('option', { name: 'Public', exact: true }).click()
-    await page.getByRole('button', { name: 'Save visibility' }).click()
+    await changeVisibility(page, 'Public')
     await expect(page.getByText('public', { exact: true })).toBeVisible()
     await preview.goto(forkUrl)
     await expectCompactHeader(preview)
@@ -380,11 +401,7 @@ for (const viewport of [
     await page.goto('/roadmaps/frontend')
     await page.getByRole('link', { name: 'Open your fork' }).click()
     await expect(page).toHaveURL(forkUrl)
-    await page
-      .getByRole('combobox', { name: 'Visibility', exact: true })
-      .click()
-    await page.getByRole('option', { name: 'Private', exact: true }).click()
-    await page.getByRole('button', { name: 'Save visibility' }).click()
+    await changeVisibility(page, 'Private', true)
     await expect(page.getByText('private', { exact: true })).toBeVisible()
     await selectProfileItem(page, 'Sign out')
     await expect(
@@ -496,11 +513,7 @@ for (const viewport of [
       await expect(descendantPage).toHaveURL(`/roadmaps/${sourceId}`)
 
       await page.goto(`/roadmaps/${sourceId}`)
-      await page
-        .getByRole('combobox', { name: 'Visibility', exact: true })
-        .click()
-      await page.getByRole('option', { name: 'Private', exact: true }).click()
-      await page.getByRole('button', { name: 'Save visibility' }).click()
+      await changeVisibility(page, 'Private')
       await expect(page.getByText('private', { exact: true })).toBeVisible()
       await descendantPage.goto(`/roadmaps/${descendantId}`)
       await expect(

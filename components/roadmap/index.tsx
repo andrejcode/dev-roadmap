@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
 import { RoadmapCanvas } from '@/components/roadmap/roadmap-canvas'
+import { RoadmapHeader } from '@/components/roadmap/roadmap-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -33,7 +34,7 @@ export function Roadmap({
   initialProgress = EMPTY_PROGRESS,
   canLearn = false,
   signedIn = false,
-  titleMetadata,
+  visibility,
   descriptionMetadata,
   headerActions,
 }: {
@@ -41,7 +42,7 @@ export function Roadmap({
   initialProgress?: LearningProgress
   canLearn?: boolean
   signedIn?: boolean
-  titleMetadata?: ReactNode
+  visibility?: string
   descriptionMetadata?: ReactNode
   headerActions?: ReactNode
 }) {
@@ -51,36 +52,25 @@ export function Roadmap({
 
   return (
     <div className="flex min-h-112 min-w-0 flex-1 flex-col px-4 pb-4 sm:min-h-0 sm:px-6 sm:pb-6">
-      <div
-        data-roadmap-chrome
-        className="flex shrink-0 flex-col gap-2 py-4 sm:py-6"
+      <RoadmapHeader
+        roadmap={roadmap}
+        visibility={visibility}
+        attribution={descriptionMetadata}
+        actions={
+          signedIn
+            ? headerActions
+            : !canLearn && (
+                <Link
+                  className={buttonVariants({ variant: 'outline' })}
+                  href={`/sign-in?next=${encodeURIComponent(`/roadmaps/${roadmap.id}`)}`}
+                >
+                  Sign in to learn
+                </Link>
+              )
+        }
       >
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h1
-                id={`${roadmap.id}-title`}
-                className="min-w-0 wrap-break-word font-heading text-2xl font-semibold"
-              >
-                {roadmap.title}
-              </h1>
-              {titleMetadata}
-            </div>
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-              <p className="min-w-0 wrap-break-word text-sm text-muted-foreground">
-                {roadmap.description}
-              </p>
-              {descriptionMetadata}
-            </div>
-          </div>
-          {headerActions && (
-            <div className="min-w-0 lg:flex lg:max-w-80 lg:shrink-0 lg:justify-end">
-              {headerActions}
-            </div>
-          )}
-        </div>
         {canLearn && (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Badge
               variant={summary.status === 'completed' ? 'default' : 'secondary'}
             >
@@ -93,7 +83,7 @@ export function Roadmap({
             )}
             {!progress.started ? (
               <Button
-                size="sm"
+                className="ml-auto max-sm:h-10"
                 onClick={learning.start}
                 disabled={learning.pending}
               >
@@ -106,13 +96,14 @@ export function Roadmap({
                   render={
                     <Button
                       variant="ghost"
-                      size="sm"
+                      aria-label="Reset progress"
+                      className="ml-auto max-sm:size-10"
                       disabled={learning.pending}
                     />
                   }
                 >
                   <RotateCcw data-icon="inline-start" />
-                  Reset progress
+                  <span className="max-sm:hidden">Reset progress</span>
                 </AlertDialogTrigger>
                 <AlertDialogContent className="max-h-[calc(100svh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
                   <AlertDialogHeader>
@@ -140,18 +131,6 @@ export function Roadmap({
             )}
           </div>
         )}
-        {!canLearn && !signedIn && (
-          <Link
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'w-fit',
-            })}
-            href={`/sign-in?next=${encodeURIComponent(`/roadmaps/${roadmap.id}`)}`}
-          >
-            Sign in to learn
-          </Link>
-        )}
         {canLearn && (
           <Progress
             value={summary.percentage}
@@ -176,7 +155,7 @@ export function Roadmap({
             <AlertDescription>{learning.error}</AlertDescription>
           </Alert>
         )}
-      </div>
+      </RoadmapHeader>
 
       <RoadmapCanvas
         roadmap={roadmap}

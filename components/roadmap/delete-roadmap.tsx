@@ -55,7 +55,7 @@ export function DeleteRoadmap({ id, title }: { id: string; title: string }) {
         }
       }}
     >
-      <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
+      <AlertDialogTrigger render={<Button variant="destructive" />}>
         <Trash2 data-icon="inline-start" />
         Delete roadmap
       </AlertDialogTrigger>

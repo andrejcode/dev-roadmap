@@ -2,10 +2,11 @@
 
 import { CircleAlert, Pencil, Plus, Save, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MetadataSheet, TopicSheet } from './editor-sheets'
 import { RoadmapCanvas } from './roadmap-canvas'
+import { RoadmapHeader } from './roadmap-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -17,7 +18,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import {
@@ -55,12 +55,14 @@ export function RoadmapEditor({
   initial,
   userId,
   initialVisibility = 'private',
+  attribution,
   version,
   started = false,
 }: {
   initial?: RoadmapDefinition
   userId: string
   initialVisibility?: string
+  attribution?: ReactNode
   version?: string
   started?: boolean
 }) {
@@ -82,6 +84,7 @@ export function RoadmapEditor({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resetAccepted, setResetAccepted] = useState(false)
+  const [confirmVisibility, setConfirmVisibility] = useState(false)
   const [confirmation, setConfirmation] = useState<
     'reset' | 'cancel' | 'delete' | null
   >(started ? 'reset' : null)
@@ -199,72 +202,68 @@ export function RoadmapEditor({
         aria-busy={pending}
         className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto has-data-[roadmap-maximized=true]:overflow-clip"
       >
-        <div className="flex min-h-112 min-w-0 flex-1 flex-col gap-4 px-4 pb-4 sm:min-h-0 sm:px-6 sm:pb-6">
-          <div
-            data-roadmap-chrome
-            className="flex shrink-0 flex-wrap items-start justify-between gap-3 py-4 sm:py-6"
+        <div className="flex min-h-112 min-w-0 flex-1 flex-col px-4 pb-4 sm:min-h-0 sm:px-6 sm:pb-6">
+          <RoadmapHeader
+            roadmap={roadmap}
+            visibility={visibility}
+            attribution={attribution}
+            editing
+            actions={
+              allowed && (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setDetailsOpen(true)}
+                  >
+                    <Pencil data-icon="inline-start" />
+                    Details
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() => {
+                      if (dirty) {
+                        setConfirmation('cancel')
+                      } else {
+                        router.replace(destination)
+                      }
+                    }}
+                  >
+                    <X data-icon="inline-start" />
+                    Cancel
+                  </Button>
+                  <Button
+                    aria-label={pending ? 'Saving...' : 'Save roadmap'}
+                    disabled={pending || !dirty || !roadmap.nodes.length}
+                    onClick={() => {
+                      if (initial && visibility !== initialVisibility) {
+                        setConfirmVisibility(true)
+                      } else {
+                        void save()
+                      }
+                    }}
+                  >
+                    <Save data-icon="inline-start" />
+                    {pending ? (
+                      'Saving...'
+                    ) : (
+                      <span>
+                        Save<span className="max-sm:hidden"> roadmap</span>
+                      </span>
+                    )}
+                  </Button>
+                </>
+              )
+            }
           >
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="min-w-0 font-heading text-2xl font-semibold wrap-anywhere">
-                  {roadmap.title || 'New roadmap'}
-                </h1>
-                <Badge variant="secondary">Editing</Badge>
-                <Badge variant="outline">{visibility}</Badge>
-              </div>
-              {roadmap.description && (
-                <p className="text-sm text-muted-foreground wrap-anywhere">
-                  {roadmap.description}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-1">
-                {roadmap.tags.map((tag) => (
-                  <Badge key={tag} variant="secondary">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-            {allowed && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => setDetailsOpen(true)}
-                >
-                  <Pencil data-icon="inline-start" />
-                  Details
-                </Button>
-                <Button
-                  disabled={pending || !dirty || !roadmap.nodes.length}
-                  onClick={() => void save()}
-                >
-                  <Save data-icon="inline-start" />
-                  {pending ? 'Saving...' : 'Save roadmap'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => {
-                    if (dirty) {
-                      setConfirmation('cancel')
-                    } else {
-                      router.replace(destination)
-                    }
-                  }}
-                >
-                  <X data-icon="inline-start" />
-                  Cancel
-                </Button>
-              </div>
-            )}
             {error && (
               <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-          </div>
+          </RoadmapHeader>
           {allowed &&
             (roadmap.nodes.length ? (
               <RoadmapCanvas
@@ -344,6 +343,33 @@ export function RoadmapEditor({
           />
         )}
         <AlertDialog
+          open={confirmVisibility}
+          onOpenChange={setConfirmVisibility}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Make roadmap {visibility}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {visibility === 'public'
+                  ? 'Anyone will be able to find, view, and fork this roadmap.'
+                  : 'Only you will be able to view this roadmap. Existing forks will remain available to their owners.'}{' '}
+                This will save all draft changes.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setConfirmVisibility(false)
+                  void save()
+                }}
+              >
+                Save as {visibility}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog
           open={confirmation !== null}
           onOpenChange={(open) => {
             if (!open) {
@@ -366,7 +392,7 @@ export function RoadmapEditor({
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {confirmation === 'reset'
-                  ? 'Saving changes to this roadmap will reset all of its learning progress. Canceling without saving keeps your progress. Other copies are unaffected.'
+                  ? 'Saving changes to roadmap content will reset all of its learning progress. Changing only visibility or canceling without saving keeps your progress. Other copies are unaffected.'
                   : confirmation === 'delete'
                     ? 'This topic and all of its descendants will be removed from the draft. The deletion takes effect when you save the roadmap.'
                     : 'Your unsaved changes will be discarded. The saved roadmap and learning progress will stay unchanged.'}

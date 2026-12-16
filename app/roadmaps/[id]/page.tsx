@@ -7,7 +7,7 @@ import { Roadmap } from '@/components/roadmap'
 import { DeleteRoadmap } from '@/components/roadmap/delete-roadmap'
 import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { ForkControls } from '@/components/roadmap/fork-controls'
-import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
 import { auth } from '@/lib/auth'
 import {
   getRoadmap,
@@ -52,50 +52,30 @@ export default async function RoadmapPage({
       data-roadmap-page
       className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto has-data-[roadmap-maximized=true]:overflow-clip"
     >
-      {owned && (
-        <div
-          data-roadmap-chrome
-          className="flex shrink-0 justify-end px-4 pt-4 sm:px-6"
-        >
-          <Link
-            href={`/roadmaps/${encodeURIComponent(id)}/edit`}
-            className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
-          >
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit roadmap
-          </Link>
-        </div>
-      )}
       <Roadmap
         key={id}
         roadmap={record.definition}
         initialProgress={progress}
         canLearn={canLearn}
         signedIn={Boolean(session)}
+        visibility={owned ? record.visibility : undefined}
         headerActions={
-          <div className="flex flex-wrap items-end gap-3">
-            <ForkControls
-              id={id}
-              signedIn={Boolean(session)}
-              owned={owned}
-              visibility={record.visibility}
-              existingForkId={existingFork?.id}
-            />
-            {owned && <DeleteRoadmap id={id} title={record.title} />}
-          </div>
-        }
-        titleMetadata={
-          <div
-            key="title-metadata"
-            className="flex min-w-0 flex-wrap items-center gap-2"
-          >
-            {owned && <Badge variant="outline">{record.visibility}</Badge>}
-            {record.tags.map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
-          </div>
+          owned ? (
+            <>
+              <DeleteRoadmap id={id} title={record.title} />
+              <Link
+                href={`/roadmaps/${encodeURIComponent(id)}/edit`}
+                className={buttonVariants({})}
+              >
+                <Pencil data-icon="inline-start" />
+                Edit roadmap
+              </Link>
+            </>
+          ) : (
+            session && (
+              <ForkControls id={id} existingForkId={existingFork?.id} />
+            )
+          )
         }
         descriptionMetadata={
           (!owned || record.sourceId) && (

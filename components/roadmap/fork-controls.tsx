@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleAlert, GitFork, Save } from 'lucide-react'
+import { CircleAlert, GitFork } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -19,28 +19,19 @@ import {
 
 export function ForkControls({
   id,
-  signedIn,
-  owned,
-  visibility,
   existingForkId,
 }: {
   id: string
-  signedIn: boolean
-  owned: boolean
-  visibility: string
   existingForkId?: string
 }) {
   const router = useRouter()
-  const [selected, setSelected] = useState(owned ? visibility : 'private')
+  const [selected, setSelected] = useState('private')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  if (!signedIn) {
-    return null
-  }
   if (existingForkId) {
     return (
       <Link
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        className={buttonVariants({ variant: 'outline' })}
         href={`/roadmaps/${existingForkId}`}
       >
         Open your fork
@@ -53,19 +44,15 @@ export function ForkControls({
     setError(null)
     try {
       const response = await fetch(`/api/roadmaps/${encodeURIComponent(id)}`, {
-        method: owned ? 'PATCH' : 'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'visibility', visibility: selected }),
+        body: JSON.stringify({ visibility: selected }),
       })
       const result = await response.json()
       if (!response.ok) {
         throw new Error(result.error ?? 'Unable to save roadmap.')
       }
-      if (owned) {
-        router.refresh()
-      } else {
-        router.push(`/roadmaps/${result.id}`)
-      }
+      router.push(`/roadmaps/${result.id}`)
     } catch (error) {
       setError(
         error instanceof Error ? error.message : 'Unable to save roadmap.',
@@ -76,10 +63,10 @@ export function ForkControls({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <Field className="w-36">
-        <FieldLabel htmlFor="fork-visibility">
-          {owned ? 'Visibility' : 'Fork visibility'}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Field className="w-28">
+        <FieldLabel htmlFor="fork-visibility" className="sr-only">
+          Fork visibility
         </FieldLabel>
         <Select
           value={selected}
@@ -105,18 +92,13 @@ export function ForkControls({
         </Select>
       </Field>
       <Button
-        size="sm"
         onClick={() => {
           void save()
         }}
-        disabled={pending || (owned && selected === visibility)}
+        disabled={pending}
       >
-        {owned ? (
-          <Save data-icon="inline-start" />
-        ) : (
-          <GitFork data-icon="inline-start" />
-        )}
-        {pending ? 'Saving...' : owned ? 'Save visibility' : 'Fork roadmap'}
+        <GitFork data-icon="inline-start" />
+        {pending ? 'Saving...' : 'Fork roadmap'}
       </Button>
       {error && (
         <Alert variant="destructive">

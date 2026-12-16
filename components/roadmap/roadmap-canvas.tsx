@@ -115,7 +115,7 @@ export function RoadmapCanvas({
     <div
       data-roadmap-maximized={maximized}
       className={cn(
-        'flex min-h-48 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background',
+        'flex min-h-48 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background max-sm:min-h-72',
         maximized && 'absolute inset-0 z-10 rounded-none border-0',
       )}
     >

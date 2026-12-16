@@ -82,7 +82,7 @@ for (const viewport of [
       animations: 'disabled',
     })
 
-    await page.getByRole('button', { name: 'Toggle theme' }).click()
+    await page.getByRole('button', { name: 'Profile menu' }).click()
     await expect(page.getByRole('menu')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toBeHidden()

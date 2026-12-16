@@ -198,9 +198,7 @@ describe('Account and fork error alerts', () => {
         json: async () => ({ error: 'Unable to save roadmap.' }),
       })),
     )
-    render(
-      <ForkControls id="frontend" signedIn owned={false} visibility="public" />,
-    )
+    render(<ForkControls id="frontend" />)
     fireEvent.click(screen.getByRole('button', { name: 'Fork roadmap' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveAttribute('data-slot', 'alert')
@@ -317,10 +315,6 @@ describe('Roadmap pages', () => {
     if (!isValidElement<ComponentProps<typeof Roadmap>>(component)) {
       throw new Error('Expected the roadmap client component.')
     }
-    expect(component.props.titleMetadata).toHaveProperty(
-      'key',
-      'title-metadata',
-    )
     expect(component.props.descriptionMetadata).toHaveProperty(
       'key',
       'description-metadata',
