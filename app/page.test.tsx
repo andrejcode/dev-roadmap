@@ -111,11 +111,22 @@ describe('editor topic limit', () => {
 })
 
 describe('Home', () => {
-  it('welcomes visitors and links to the roadmap catalog', () => {
+  it('links visitors to the catalog, editor and featured roadmap', () => {
     render(<Home />)
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Welcome to DevRoadmap' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Know what to learn next.',
+      }),
     ).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Create a roadmap' }),
+    ).toHaveAttribute('href', '/roadmaps/new')
+    expect(
+      screen.getByRole('link', {
+        name: /Explore the Frontend Development roadmap/,
+      }),
+    ).toHaveAttribute('href', '/roadmaps/frontend')
     expect(
       screen.getByRole('link', { name: 'Browse roadmaps' }),
     ).toHaveAttribute('href', '/roadmaps')

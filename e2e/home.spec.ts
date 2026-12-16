@@ -306,7 +306,7 @@ test('shows the product heading', async ({ page }) => {
   await expect(header.getByText('DevRoadmap', { exact: true })).toBeVisible()
   await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Welcome to DevRoadmap' }),
+    page.getByRole('heading', { level: 1, name: 'Know what to learn next.' }),
   ).toBeVisible()
   await expect(
     page.getByRole('link', { name: 'Browse roadmaps' }),
@@ -322,6 +322,9 @@ for (const viewport of [
   }, testInfo) => {
     await page.setViewportSize(viewport)
     await page.goto('/')
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(viewport.width)
     await page.screenshot({ path: testInfo.outputPath('welcome.png') })
     await page.getByRole('link', { name: 'Browse roadmaps' }).click()
     await expect(page).toHaveURL('/roadmaps')
@@ -376,9 +379,7 @@ for (const viewport of [
       .getByRole('link', { name: 'DevRoadmap' })
       .click()
     await expect(page).toHaveURL('/')
-    await expect(
-      page.getByRole('heading', { name: 'Welcome to DevRoadmap' }),
-    ).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Features' })).toBeVisible()
   })
 }
 

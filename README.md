@@ -1,6 +1,6 @@
 # DevRoadmap
 
-DevRoadmap is an application for sharing and tracking your progress in learning development skills with others.
+DevRoadmap helps developers follow, customize, and share visual learning paths. The landing page introduces topic exercises, forking, and progress tracking, with links to browse roadmaps, preview Frontend Development, or create a roadmap.
 
 ## Setup
 
