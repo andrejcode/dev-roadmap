@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { Roadmap } from '@/components/roadmap'
+import { DeleteRoadmap } from '@/components/roadmap/delete-roadmap'
 import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { ForkControls } from '@/components/roadmap/fork-controls'
 import { Badge } from '@/components/ui/badge'
@@ -40,6 +41,7 @@ export default async function RoadmapPage({
       ? await db.orm.public.Roadmap.where({
           sourceId: id,
           authorId: session.user.id,
+          deletedAt: null,
         })
           .select('id')
           .first()
@@ -78,13 +80,16 @@ export default async function RoadmapPage({
         canLearn={canLearn}
         signedIn={Boolean(session)}
         headerActions={
-          <ForkControls
-            id={id}
-            signedIn={Boolean(session)}
-            owned={owned}
-            visibility={record.visibility}
-            existingForkId={existingFork?.id}
-          />
+          <div className="flex flex-wrap items-end gap-3">
+            <ForkControls
+              id={id}
+              signedIn={Boolean(session)}
+              owned={owned}
+              visibility={record.visibility}
+              existingForkId={existingFork?.id}
+            />
+            {owned && <DeleteRoadmap id={id} title={record.title} />}
+          </div>
         }
         titleMetadata={
           <div

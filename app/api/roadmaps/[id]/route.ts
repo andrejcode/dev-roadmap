@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import {
   changeVisibility,
+  deleteRoadmap,
   forkRoadmap,
   getLearningProgress,
   RoadmapError,
@@ -17,7 +18,7 @@ type Context = { params: Promise<{ id: string }> }
 async function handle(
   request: Request,
   context: Context,
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
 ) {
   try {
     const expectedOrigin = new URL(process.env.BETTER_AUTH_URL ?? request.url)
@@ -40,6 +41,10 @@ async function handle(
       return NextResponse.json(await getLearningProgress(id, session.user.id), {
         headers: { 'Cache-Control': 'private, no-store' },
       })
+    }
+    if (method === 'DELETE') {
+      await deleteRoadmap(id, session.user.id)
+      return NextResponse.json({ ok: true })
     }
     const body = await readRoadmapBody(request)
     if (method === 'POST') {
@@ -106,3 +111,5 @@ export const POST = (request: Request, context: Context) =>
   handle(request, context, 'POST')
 export const PATCH = (request: Request, context: Context) =>
   handle(request, context, 'PATCH')
+export const DELETE = (request: Request, context: Context) =>
+  handle(request, context, 'DELETE')

@@ -15,6 +15,7 @@ import RoadmapPage from './roadmaps/[id]/page'
 import RoadmapsPage from './roadmaps/page'
 import { AccountMenu } from '@/components/account-menu'
 import { Roadmap } from '@/components/roadmap'
+import { DeleteRoadmap } from '@/components/roadmap/delete-roadmap'
 import { EditorNodeCard } from '@/components/roadmap/editor-node-card'
 import { ForkAttribution } from '@/components/roadmap/fork-attribution'
 import { ForkControls } from '@/components/roadmap/fork-controls'
@@ -125,6 +126,37 @@ describe('Home', () => {
 })
 
 describe('Account and fork error alerts', () => {
+  it('cancels deletion without a request and keeps failed deletions open for retry', async () => {
+    const fetch = vi.fn(async () => ({
+      ok: false,
+      json: async () => ({ error: 'Unable to delete roadmap.' }),
+    }))
+    vi.stubGlobal('fetch', fetch)
+    render(<DeleteRoadmap id="owned" title="My roadmap" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete roadmap' }))
+    let dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Existing forks will not be affected.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(fetch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete roadmap' }))
+    dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete roadmap' }),
+    )
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Unable to delete roadmap.',
+    )
+    expect(fetch).toHaveBeenCalledWith('/api/roadmaps/owned', {
+      method: 'DELETE',
+    })
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete roadmap' }),
+    ).toBeEnabled()
+  })
+
   it('keeps the sign-in link for guests without a profile menu', () => {
     render(<AccountMenu user={null} />)
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(

@@ -3,6 +3,89 @@ import { expect, test } from '@playwright/test'
 import { createLearner, signInAndFork } from './auth'
 
 for (const width of [1440, 320]) {
+  test(`deletes only owned roadmaps and preserves forks at ${width}px`, async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 })
+    const id = await signInAndFork(page, 'frontend')
+    const headers = { origin: process.env.BETTER_AUTH_URL! }
+    expect(
+      (
+        await page.request.patch(`/api/roadmaps/${id}`, {
+          headers,
+          data: { action: 'visibility', visibility: 'public' },
+        })
+      ).ok(),
+    ).toBe(true)
+    const otherContext = await browser.newContext({
+      baseURL: process.env.BETTER_AUTH_URL!,
+    })
+    try {
+      const other = await otherContext.newPage()
+      const descendantId = await signInAndFork(other, id)
+      expect(
+        (
+          await other.request.patch(`/api/roadmaps/${descendantId}`, {
+            headers,
+            data: { action: 'start' },
+          })
+        ).ok(),
+      ).toBe(true)
+      await other.goto(`/roadmaps/${id}`)
+      await expect(
+        other.getByRole('button', { name: 'Delete roadmap', exact: true }),
+      ).toHaveCount(0)
+      expect(
+        (
+          await other.request.delete(`/api/roadmaps/${id}`, { headers })
+        ).status(),
+      ).toBe(404)
+      await page.reload()
+      await page.getByRole('button', { name: 'Delete roadmap' }).click()
+      let confirmation = page.getByRole('alertdialog')
+      await expect(confirmation).toContainText(
+        'Existing forks will not be affected.',
+      )
+      await confirmation.getByRole('button', { name: 'Cancel' }).click()
+      await expect(confirmation).toHaveCount(0)
+      await expect(
+        page.getByRole('heading', { name: 'Frontend Development' }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Delete roadmap' }).click()
+      confirmation = page.getByRole('alertdialog')
+      await confirmation
+        .getByRole('button', { name: 'Delete roadmap', exact: true })
+        .click()
+      await expect(page).toHaveURL('/roadmaps?view=mine')
+      await expect(page.locator(`a[href="/roadmaps/${id}"]`)).toHaveCount(0)
+      for (const path of [`/roadmaps/${id}`, `/roadmaps/${id}/edit`]) {
+        await page.goto(path)
+        await expect(
+          page.getByRole('heading', { name: 'Roadmap not found' }),
+        ).toBeVisible()
+      }
+      await other.goto(`/roadmaps/${descendantId}`)
+      await expect(other.getByText('Forked from Test Learner')).toBeVisible()
+      await expect(
+        other.getByRole('link', { name: 'Forked from Test Learner' }),
+      ).toHaveCount(0)
+      await expect(
+        other.getByRole('button', { name: 'HTML', exact: true }),
+      ).toBeVisible()
+      expect(
+        await (await other.request.get(`/api/roadmaps/${descendantId}`)).json(),
+      ).toMatchObject({ started: true })
+      await other.goto('/roadmaps?view=mine')
+      await expect(other.getByText('Forked from Test Learner')).toBeVisible()
+      await expect(
+        other.getByRole('link', { name: 'Forked from Test Learner' }),
+      ).toHaveCount(0)
+    } finally {
+      await otherContext.close()
+    }
+  })
+
   test(`creates and edits a roadmap at ${width}px`, async ({
     page,
   }, testInfo) => {

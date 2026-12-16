@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c7c1c89a57c9b0106305185f758bfe7d9e721e83344363182144fe982208c2d5'>;
+  StorageHashBase<'60320303dd2ba93526ca98a55b297ea88bcd12d89a506f0edb136ec027601d84'>;
 export type ExecutionHash =
   ExecutionHashBase<'a3af8122c6e39488ea946530d143ea37811f09bc300e9718d08a556cb2f2e88b'>;
 export type ProfileHash =
@@ -316,6 +316,7 @@ export namespace Models {
     authorId: FieldOutputTypes['public']['Roadmap']['authorId'];
     createdAt: FieldOutputTypes['public']['Roadmap']['createdAt'];
     definition: FieldOutputTypes['public']['Roadmap']['definition'];
+    deletedAt: FieldOutputTypes['public']['Roadmap']['deletedAt'];
     description: FieldOutputTypes['public']['Roadmap']['description'];
     id: FieldOutputTypes['public']['Roadmap']['id'];
     originalAuthorId: FieldOutputTypes['public']['Roadmap']['originalAuthorId'];
@@ -664,6 +665,13 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/json';
                   readonly codecId: 'pg/json@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly deletedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly description: {
@@ -1257,6 +1265,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
               };
+              readonly deletedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly description: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1333,6 +1349,7 @@ type ContractBase = Omit<
                 readonly authorId: { readonly column: 'authorId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly definition: { readonly column: 'definition' };
+                readonly deletedAt: { readonly column: 'deletedAt' };
                 readonly description: { readonly column: 'description' };
                 readonly id: { readonly column: 'id' };
                 readonly originalAuthorId: { readonly column: 'originalAuthorId' };

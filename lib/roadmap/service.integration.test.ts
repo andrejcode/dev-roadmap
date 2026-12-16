@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   changeVisibility,
   createRoadmap,
+  deleteRoadmap,
   forkRoadmap,
   getLearningProgress,
   getRoadmap,
@@ -396,9 +397,118 @@ describe('fork attribution', () => {
   })
 })
 
+describe('roadmap deletion', () => {
+  it('only lets owners delete originals, removes progress, and preserves forks and attribution', async () => {
+    const draft = {
+      title: 'Deletion test original',
+      description: '',
+      tags: [],
+      visibility: 'public',
+      entryNodeId: 'entry',
+      nodes: [{ id: 'entry', title: 'Start', description: '' }],
+    }
+    const id = await createRoadmap(learnerId, draft)
+    const original = await getRoadmap(id, learnerId)
+    await expect(deleteRoadmap(id, otherId)).rejects.toMatchObject({
+      status: 404,
+    })
+    const descendantId = await forkRoadmap(id, otherId, 'public')
+    await updateLearningProgress(descendantId, otherId, { action: 'start' })
+    await updateLearningProgress(descendantId, otherId, {
+      action: 'node',
+      nodeId: 'entry',
+      status: 'completed',
+    })
+    const descendant = await getRoadmap(descendantId)
+    const descendantProgress = await getLearningProgress(descendantId, otherId)
+    await updateLearningProgress(id, learnerId, { action: 'start' })
+    await updateLearningProgress(id, learnerId, {
+      action: 'node',
+      nodeId: 'entry',
+      status: 'completed',
+    })
+    const learning = await db.orm.public.Learning.where({
+      roadmapId: id,
+    }).first()
+    await deleteRoadmap(id, learnerId)
+    for (const viewer of [undefined, learnerId, otherId]) {
+      await expect(getRoadmap(id, viewer)).rejects.toMatchObject({
+        status: 404,
+      })
+      expect((await getRoadmap(descendantId, viewer)).source).toEqual({
+        author: { name: 'learner' },
+        href: null,
+      })
+    }
+    for (const options of [{}, { authorId: learnerId, viewerId: learnerId }]) {
+      expect((await searchRoadmaps(options)).some((row) => row.id === id)).toBe(
+        false,
+      )
+    }
+    const listed = await searchRoadmaps({
+      authorId: otherId,
+      viewerId: learnerId,
+    })
+    expect(
+      listed.find((row) => row.id === descendantId)?.source?.href,
+    ).toBeNull()
+    expect((await getRoadmap(descendantId)).definition).toEqual(
+      descendant.definition,
+    )
+    expect(await getLearningProgress(descendantId, otherId)).toEqual(
+      descendantProgress,
+    )
+    expect(
+      await db.orm.public.Learning.where({ roadmapId: id }).first(),
+    ).toBeNull()
+    expect(
+      await db.orm.public.NodeProgress.where({
+        learningId: learning!.id,
+      }).all(),
+    ).toEqual([])
+    await expect(getLearningProgress(id, learnerId)).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      updateLearningProgress(id, learnerId, { action: 'start' }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(
+      changeVisibility(id, learnerId, 'public'),
+    ).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(
+      saveRoadmap(id, learnerId, {
+        draft,
+        version: original.updatedAt.toISOString(),
+        resetProgress: true,
+      }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(forkRoadmap(id, otherId, 'private')).rejects.toMatchObject({
+      status: 404,
+    })
+    await expect(deleteRoadmap(id, learnerId)).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+
+  it('allows replacing a deleted fork without breaking its descendants', async () => {
+    const id = await forkRoadmap('backend', otherId, 'public')
+    const descendantId = await forkRoadmap(id, learnerId, 'private')
+    await deleteRoadmap(id, otherId)
+    const replacementId = await forkRoadmap('backend', otherId, 'private')
+    expect(replacementId).not.toBe(id)
+    expect((await getRoadmap(replacementId, otherId)).sourceId).toBe('backend')
+    expect((await getRoadmap(descendantId, learnerId)).source).toEqual({
+      author: { name: 'other' },
+      href: null,
+    })
+  })
+})
+
 describe('authentication', () => {
   it('rejects anonymous progress access and cross-origin mutations', async () => {
-    const { GET, POST } = await import('@/app/api/roadmaps/[id]/route')
+    const { GET, POST, DELETE } = await import('@/app/api/roadmaps/[id]/route')
     const context = { params: Promise.resolve({ id: forkId }) }
     const origin = process.env.BETTER_AUTH_URL!
     expect(
@@ -418,6 +528,15 @@ describe('authentication', () => {
       method: 'POST',
     })
     expect((await POST(missingOrigin, context)).status).toBe(403)
+    for (const requestOrigin of ['https://other.example', undefined, origin]) {
+      const request = new Request(`${origin}/api/roadmaps/${forkId}`, {
+        method: 'DELETE',
+        headers: requestOrigin ? { origin: requestOrigin } : {},
+      })
+      expect((await DELETE(request, context)).status).toBe(
+        requestOrigin === origin ? 401 : 403,
+      )
+    }
   })
 
   it('creates an immediate session without email verification and supports password sign-in', async () => {

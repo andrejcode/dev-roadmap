@@ -71,6 +71,7 @@ model Roadmap {
 	definition Json
 	tags String[]
 	visibility String @default("private")
+	deletedAt TimestamptzJsDate(3)?
 	authorId String
 	author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
 	sourceId String?

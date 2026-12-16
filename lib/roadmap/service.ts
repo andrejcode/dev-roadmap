@@ -75,6 +75,7 @@ function getSourceAttribution(
     id: string
     authorId: string
     visibility: string
+    deletedAt: Date | null
     author: { name: string } | null
   } | null,
   viewerId?: string,
@@ -85,7 +86,8 @@ function getSourceAttribution(
   return {
     author: source.author,
     href:
-      source.visibility === 'public' || source.authorId === viewerId
+      !source.deletedAt &&
+      (source.visibility === 'public' || source.authorId === viewerId)
         ? `/roadmaps/${source.id}`
         : null,
   }
@@ -115,7 +117,8 @@ export async function searchRoadmaps({
   const ids = await db.query(
     db.raw.sql`
     SELECT "id" FROM "public"."roadmap"
-    WHERE (${authorId ?? ''} <> '' AND "authorId" = ${authorId ?? ''}
+    WHERE "deletedAt" IS NULL
+    AND (${authorId ?? ''} <> '' AND "authorId" = ${authorId ?? ''}
       OR ${authorId ?? ''} = '' AND "visibility" = 'public')
     AND ("title" ILIKE ${pattern} OR "description" ILIKE ${pattern}
       OR array_to_string("tags", ' ') ILIKE ${pattern})
@@ -145,7 +148,7 @@ export async function searchRoadmaps({
     .include('originalAuthor', (author) => author.select('id', 'name'))
     .include('source', (source) =>
       source
-        .select('id', 'authorId', 'visibility')
+        .select('id', 'authorId', 'visibility', 'deletedAt')
         .include('author', (author) => author.select('name')),
     )
     .orderBy([(roadmap) => roadmap.title.asc(), (roadmap) => roadmap.id.asc()])
@@ -158,7 +161,7 @@ export async function searchRoadmaps({
 }
 
 export async function getRoadmap(id: string, userId?: string) {
-  const record = await db.orm.public.Roadmap.where({ id })
+  const record = await db.orm.public.Roadmap.where({ id, deletedAt: null })
     .where((roadmap) =>
       or(roadmap.visibility.eq('public'), roadmap.authorId.eq(userId ?? '')),
     )
@@ -166,7 +169,7 @@ export async function getRoadmap(id: string, userId?: string) {
     .include('originalAuthor', (author) => author.select('id', 'name'))
     .include('source', (source) =>
       source
-        .select('id', 'authorId', 'visibility')
+        .select('id', 'authorId', 'visibility', 'deletedAt')
         .include('author', (author) => author.select('name')),
     )
     .first()
@@ -192,7 +195,10 @@ export async function forkRoadmap(
 ) {
   const selectedVisibility = visibilitySchema.parse(visibility)
   return db.transaction(async (tx) => {
-    const source = await tx.orm.public.Roadmap.where({ id: sourceId })
+    const source = await tx.orm.public.Roadmap.where({
+      id: sourceId,
+      deletedAt: null,
+    })
       .forNoKeyUpdate()
       .first()
     if (
@@ -209,7 +215,13 @@ export async function forkRoadmap(
       authorId: userId,
     }).first()
     if (existing) {
-      return existing.id
+      if (!existing.deletedAt) {
+        return existing.id
+      }
+      // Free the unique author/source pair so a deleted fork can be replaced.
+      await tx.orm.public.Roadmap.where({ id: existing.id }).update({
+        sourceId: null,
+      })
     }
     const id = randomUUID()
     await tx.orm.public.Roadmap.create({
@@ -259,7 +271,11 @@ export async function saveRoadmap(id: string, userId: string, input: unknown) {
     resetProgress,
   } = saveRoadmapSchema.parse(input)
   await db.transaction(async (tx) => {
-    const record = await tx.orm.public.Roadmap.where({ id, authorId: userId })
+    const record = await tx.orm.public.Roadmap.where({
+      id,
+      authorId: userId,
+      deletedAt: null,
+    })
       .forNoKeyUpdate()
       .first()
     if (!record) {
@@ -311,10 +327,30 @@ export async function changeVisibility(
   const updated = await db.orm.public.Roadmap.where({
     id,
     authorId: userId,
+    deletedAt: null,
   }).update({ visibility: selectedVisibility })
   if (!updated) {
     throw new RoadmapError('Roadmap not found.', 404)
   }
+}
+
+export async function deleteRoadmap(id: string, userId: string) {
+  await db.transaction(async (tx) => {
+    const record = await tx.orm.public.Roadmap.where({
+      id,
+      authorId: userId,
+      deletedAt: null,
+    })
+      .forNoKeyUpdate()
+      .first()
+    if (!record) {
+      throw new RoadmapError('Roadmap not found.', 404)
+    }
+    await tx.orm.public.Roadmap.where({ id }).update({
+      deletedAt: new Date(),
+    })
+    await tx.orm.public.Learning.where({ roadmapId: id }).deleteAll()
+  })
 }
 
 export async function getLearningProgress(
@@ -324,6 +360,7 @@ export async function getLearningProgress(
   const owned = await db.orm.public.Roadmap.where({
     id,
     authorId: userId,
+    deletedAt: null,
   }).first()
   if (!owned) {
     throw new RoadmapError('Learning requires your own roadmap.', 404)
@@ -350,7 +387,11 @@ export async function updateLearningProgress(
 ) {
   const command = progressCommandSchema.parse(input)
   await db.transaction(async (tx) => {
-    const roadmap = await tx.orm.public.Roadmap.where({ id, authorId: userId })
+    const roadmap = await tx.orm.public.Roadmap.where({
+      id,
+      authorId: userId,
+      deletedAt: null,
+    })
       .forNoKeyUpdate()
       .first()
     if (!roadmap) {
