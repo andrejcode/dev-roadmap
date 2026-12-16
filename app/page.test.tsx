@@ -338,10 +338,9 @@ describe('Roadmap pages', () => {
     expect(
       screen.queryByText('public', { exact: true }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Roadmaps' })).toHaveAttribute(
-      'href',
-      '/roadmaps',
-    )
+    expect(
+      screen.queryByRole('link', { name: 'Roadmaps' }),
+    ).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(
       roadmap.nodes.length,
     )

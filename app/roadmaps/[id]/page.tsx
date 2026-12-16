@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -52,18 +52,11 @@ export default async function RoadmapPage({
       data-roadmap-page
       className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto has-data-[roadmap-maximized=true]:overflow-clip"
     >
-      <div
-        data-roadmap-chrome
-        className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4 sm:px-6"
-      >
-        <Link
-          href="/roadmaps"
-          className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
+      {owned && (
+        <div
+          data-roadmap-chrome
+          className="flex shrink-0 justify-end px-4 pt-4 sm:px-6"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Roadmaps
-        </Link>
-        {owned && (
           <Link
             href={`/roadmaps/${encodeURIComponent(id)}/edit`}
             className="inline-flex items-center gap-2 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring"
@@ -71,8 +64,8 @@ export default async function RoadmapPage({
             <Pencil className="size-4" aria-hidden="true" />
             Edit roadmap
           </Link>
-        )}
-      </div>
+        </div>
+      )}
       <Roadmap
         key={id}
         roadmap={record.definition}

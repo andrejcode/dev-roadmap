@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { ThemePicker } from './mode-toggle'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -20,6 +21,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { authClient } from '@/lib/auth-client'
@@ -49,7 +51,7 @@ export function AccountMenu({ user }: { user: { name: string } | null }) {
   if (!user) {
     return (
       <Link href="/sign-in" className={buttonVariants({ size: 'sm' })}>
-        <LogIn data-icon="inline-start" />
+        <LogIn data-icon="inline-start" className="max-[380px]:hidden" />
         Sign in
       </Link>
     )
@@ -92,6 +94,8 @@ export function AccountMenu({ user }: { user: { name: string } | null }) {
               Sign out
             </DropdownMenuItem>
           </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <ThemePicker />
         </DropdownMenuContent>
       </DropdownMenu>
       {error && (

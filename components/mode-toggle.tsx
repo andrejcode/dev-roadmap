@@ -1,6 +1,6 @@
 'use client'
 
-import { Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 
 import { Button } from '@/components/ui/button'
@@ -8,8 +8,42 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+
+const themes = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'system', label: 'System', Icon: Monitor },
+]
+
+export function ThemePicker() {
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <DropdownMenuRadioGroup
+      aria-label="Theme"
+      value={theme}
+      onValueChange={setTheme}
+      className="grid grid-cols-3 gap-1"
+    >
+      {themes.map(({ value, label, Icon }) => (
+        <DropdownMenuRadioItem
+          key={value}
+          value={value}
+          aria-label={label}
+          title={label}
+          closeOnClick={false}
+          className="h-8 justify-center px-0 data-checked:bg-accent data-checked:shadow-sm focus-visible:ring-2 focus-visible:ring-ring [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden"
+        >
+          <Icon aria-hidden="true" />
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
+}
 
 export function ModeToggle() {
   const { setTheme } = useTheme()
@@ -22,15 +56,11 @@ export function ModeToggle() {
         <span className="sr-only">Toggle theme</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme('light')}>
-          Light
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('dark')}>
-          Dark
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('system')}>
-          System
-        </DropdownMenuItem>
+        {themes.map(({ value, label }) => (
+          <DropdownMenuItem key={value} onClick={() => setTheme(value)}>
+            {label}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

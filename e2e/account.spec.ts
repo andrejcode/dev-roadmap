@@ -171,6 +171,12 @@ for (const viewport of [
     await profile.click()
     const profileMenu = page.getByRole('menu')
     await expect(profileMenu.getByRole('menuitem')).toHaveCount(2)
+    await expect(profileMenu.getByRole('menuitemradio')).toHaveCount(3)
+    for (const name of ['Dark', 'Light', 'System']) {
+      const option = profileMenu.getByRole('menuitemradio', { name })
+      await option.click()
+      await expect(option).toBeChecked()
+    }
     await expect(
       profileMenu.getByText('Test Learner', { exact: true }),
     ).toBeVisible()
