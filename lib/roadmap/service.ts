@@ -4,7 +4,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 
 import { roadmapDraftSchema, visibilitySchema } from './editor'
-import { EMPTY_PROGRESS, type LearningProgress } from './progress'
+import {
+  EMPTY_PROGRESS,
+  summarizeProgress,
+  type LearningProgress,
+} from './progress'
 import { ROADMAP_TAGS, type RoadmapTag } from './tags'
 import type { RoadmapDefinition } from './types'
 import { db } from '@/prisma/db'
@@ -93,6 +97,33 @@ function getSourceAttribution(
   }
 }
 
+async function loadCardProgress(roadmapIds: string[]) {
+  const started = await db.orm.public.Learning.where({ started: true })
+    .where((learning) => learning.roadmapId.in(roadmapIds))
+    .select('id', 'roadmapId')
+    .all()
+  const progress = new Map<string, LearningProgress>()
+  if (!started.length) {
+    return progress
+  }
+  const byLearningId = new Map<string, LearningProgress>()
+  for (const { id, roadmapId } of started) {
+    const learning = { started: true, nodes: {} }
+    progress.set(roadmapId, learning)
+    byLearningId.set(id, learning)
+  }
+  const completed = await db.orm.public.NodeProgress.where({
+    status: 'completed',
+  })
+    .where((node) => node.learningId.in([...byLearningId.keys()]))
+    .select('learningId', 'nodeId')
+    .all()
+  for (const { learningId, nodeId } of completed) {
+    byLearningId.get(learningId)!.nodes[nodeId] = 'completed'
+  }
+  return progress
+}
+
 export async function searchRoadmaps({
   query = '',
   tag = '',
@@ -153,11 +184,24 @@ export async function searchRoadmaps({
     )
     .orderBy([(roadmap) => roadmap.title.asc(), (roadmap) => roadmap.id.asc()])
     .all()
-  return records.map(({ definition, source, ...record }) => ({
-    ...record,
-    source: getSourceAttribution(source, viewerId),
-    topics: (definition as RoadmapDefinition).nodes.length,
-  }))
+  const progress =
+    authorId && authorId === viewerId
+      ? await loadCardProgress(records.map(({ id }) => id))
+      : null
+  return records.map(({ definition, source, ...record }) => {
+    const roadmap = definition as RoadmapDefinition
+    return {
+      ...record,
+      source: getSourceAttribution(source, viewerId),
+      topics: roadmap.nodes.length,
+      ...(progress && {
+        progress: summarizeProgress(
+          roadmap,
+          progress.get(record.id) ?? EMPTY_PROGRESS,
+        ),
+      }),
+    }
+  })
 }
 
 export async function getRoadmap(id: string, userId?: string) {

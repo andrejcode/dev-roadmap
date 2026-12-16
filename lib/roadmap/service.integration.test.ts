@@ -146,6 +146,16 @@ describe('database roadmap workflow', () => {
       started: true,
       nodes: { html: 'completed' },
     })
+    const mine = { authorId: learnerId, viewerId: learnerId }
+    expect((await searchRoadmaps(mine))[0].progress).toMatchObject({
+      status: 'in-progress',
+      completed: 1,
+      percentage: 6,
+    })
+    const explore = await searchRoadmaps({ viewerId: otherId })
+    const publicFork = explore.find(({ id }) => id === forkId)
+    expect(publicFork).toBeDefined()
+    expect(publicFork).not.toHaveProperty('progress')
     await expect(getLearningProgress(forkId, otherId)).rejects.toMatchObject({
       status: 404,
     })
@@ -168,6 +178,11 @@ describe('database roadmap workflow', () => {
       nodes: {},
     })
     await updateLearningProgress(forkId, learnerId, { action: 'reset' })
+    expect((await searchRoadmaps(mine))[0].progress).toMatchObject({
+      status: 'not-started',
+      completed: 0,
+      percentage: 0,
+    })
     expect(await getLearningProgress(forkId, learnerId)).toEqual({
       started: false,
       nodes: {},

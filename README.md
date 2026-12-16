@@ -28,6 +28,8 @@ Search matches public roadmap titles, descriptions, and tags case-insensitively.
 
 Sign in to fork a roadmap. Choose public or private visibility before forking and change it later on your copy. A user can fork a given source only once. Repeating the operation opens the existing fork without resetting learning or changing visibility. Forks are independent snapshots, so later source edits never change an existing copy. Cards and detail pages say "Forked from" with the immediate source's author, not the root author. The attribution links to the source only when it is public or owned by the viewer. A private source keeps its author credit without exposing its content or a link to an inaccessible page. Original-author data remains stored internally. Public forks are searchable, but their learning progress is never public. Private forks are visible only to their owner. My roadmaps lists the signed-in user's copies without repeating their owner label.
 
+My roadmaps cards show your learning status and the number and percentage of topics completed. Completing all required topics marks the roadmap complete even if optional topics remain. Explore never shows learning progress.
+
 On phones, expand Roadmap details beside the title to see tags, the description, detailed progress, and owner actions. The viewer uses smaller cards and tighter spacing so two columns fit at 100% on a 320px screen.
 
 Use the toolbar to zoom from 50% to 200% in 25% steps or reset to 100%. Zoom preserves the center of the current view where scrolling allows. Cards adapt to the screen size independently of zoom, while the toolbar and node detail sheets stay at their normal size.

@@ -22,6 +22,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
 } from '@/components/ui/navigation-menu'
+import { Progress } from '@/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { auth } from '@/lib/auth'
+import { STATUS_LABELS } from '@/lib/roadmap/progress'
 import { searchRoadmaps } from '@/lib/roadmap/service'
 import { ROADMAP_TAGS } from '@/lib/roadmap/tags'
 
@@ -197,9 +199,28 @@ export default async function RoadmapsPage({
                 {mine && <Badge variant="outline">{roadmap.visibility}</Badge>}
               </div>
             </CardContent>
-            <CardFooter className="mt-auto justify-between">
-              <span>{roadmap.topics} topics</span>
-              <ArrowUpRight className="size-4" aria-hidden="true" />
+            <CardFooter className="mt-auto flex-col gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2">
+                {roadmap.progress ? (
+                  <>
+                    <span>{STATUS_LABELS[roadmap.progress.status]}</span>
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                      {roadmap.progress.completed}/{roadmap.topics} topics ·{' '}
+                      {roadmap.progress.percentage}%
+                    </span>
+                  </>
+                ) : (
+                  <span className="mr-auto">{roadmap.topics} topics</span>
+                )}
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </div>
+              {roadmap.progress && (
+                <Progress
+                  className="w-full"
+                  aria-label={`${roadmap.title} completion`}
+                  value={roadmap.progress.percentage}
+                />
+              )}
             </CardFooter>
           </Card>
         ))}

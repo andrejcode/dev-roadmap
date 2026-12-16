@@ -391,6 +391,13 @@ for (const viewport of [
     const ownLink = page.locator(`a[href="/roadmaps/${forkId}"]`)
     const ownCard = ownLink.locator('..')
     await expect(ownCard).toBeVisible()
+    await expect(ownCard.getByText('In progress')).toBeVisible()
+    await expect(ownCard.getByText('1/18 topics · 6%')).toBeVisible()
+    await expect(
+      ownCard.getByRole('progressbar', {
+        name: 'Frontend Development completion',
+      }),
+    ).toHaveAttribute('aria-valuenow', '6')
     await expect(ownCard.getByText(/^By /)).toHaveCount(0)
     await expect(
       ownCard.getByText('Forked from Dev Roadmap', { exact: true }),
@@ -413,6 +420,7 @@ for (const viewport of [
     await selectProfileItem(page, 'My roadmaps')
     await views.getByRole('link', { name: 'Explore' }).click()
     await expect(page).toHaveURL('/roadmaps')
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
     await expect(views.getByRole('link', { name: 'Explore' })).toHaveAttribute(
       'aria-current',
       'page',
