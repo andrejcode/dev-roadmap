@@ -5,6 +5,16 @@ import { Save, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { TopicEditor } from './topic-editor'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -67,6 +77,9 @@ export function MetadataSheet({
   const [description, setDescription] = useState(initial.description)
   const [tags, setTags] = useState(initial.tags)
   const [visibility, setVisibility] = useState(initial.visibility)
+  const [pendingVisibility, setPendingVisibility] = useState<
+    'public' | 'private' | null
+  >(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   return (
     <Sheet
@@ -133,9 +146,9 @@ export function MetadataSheet({
               <ToggleGroup
                 aria-labelledby="visibility-label"
                 value={[visibility]}
-                onValueChange={(values) => {
-                  if (values[0]) {
-                    setVisibility(String(values[0]))
+                onValueChange={([value]) => {
+                  if (value === 'public' || value === 'private') {
+                    setPendingVisibility(value)
                   }
                 }}
                 variant="outline"
@@ -228,6 +241,40 @@ export function MetadataSheet({
             </Button>
           </div>
         </form>
+        {pendingVisibility && (
+          <AlertDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) {
+                setPendingVisibility(null)
+              }
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  Make roadmap {pendingVisibility}?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {pendingVisibility === 'public'
+                    ? 'Once you save, anyone can find, view, and fork this roadmap.'
+                    : 'Once you save, only you can view this roadmap. Existing forks will not be affected.'}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    setVisibility(pendingVisibility)
+                    setPendingVisibility(null)
+                  }}
+                >
+                  Make {pendingVisibility}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </SheetContent>
     </Sheet>
   )

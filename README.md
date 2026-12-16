@@ -34,7 +34,7 @@ Maximize roadmap expands the canvas to fill the page below the site header, hidi
 
 ## Creating and editing
 
-Read and edit views share a header with the title, tags, attribution, and right-aligned actions. On narrow screens the actions move below the metadata. To change an existing roadmap's visibility, choose **Edit roadmap → Details**, select **Public** or **Private**, and apply the details. **Save roadmap** asks for confirmation before changing who can see the roadmap. Canceling the confirmation keeps the draft open.
+Read and edit views share a header with the title, tags, attribution, and right-aligned actions. On narrow screens the actions move below the metadata. To change an existing roadmap's visibility, choose **Edit roadmap → Details** and select **Public** or **Private**. Confirm the switch or cancel to keep the current selection. The change takes effect only after **Apply details** and **Save roadmap**.
 
 Select Create roadmap in the catalog to open `/roadmaps/new`. Sign in, enter a name and visibility, and optionally add a description and controlled tags. The next sheet creates the starting topic. A new roadmap stays in a local draft until Save roadmap succeeds. Cancel discards the draft without creating a database record.
 

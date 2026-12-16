@@ -84,7 +84,6 @@ export function RoadmapEditor({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resetAccepted, setResetAccepted] = useState(false)
-  const [confirmVisibility, setConfirmVisibility] = useState(false)
   const [confirmation, setConfirmation] = useState<
     'reset' | 'cancel' | 'delete' | null
   >(started ? 'reset' : null)
@@ -236,13 +235,7 @@ export function RoadmapEditor({
                   <Button
                     aria-label={pending ? 'Saving...' : 'Save roadmap'}
                     disabled={pending || !dirty || !roadmap.nodes.length}
-                    onClick={() => {
-                      if (initial && visibility !== initialVisibility) {
-                        setConfirmVisibility(true)
-                      } else {
-                        void save()
-                      }
-                    }}
+                    onClick={() => void save()}
                   >
                     <Save data-icon="inline-start" />
                     {pending ? (
@@ -342,33 +335,6 @@ export function RoadmapEditor({
             }}
           />
         )}
-        <AlertDialog
-          open={confirmVisibility}
-          onOpenChange={setConfirmVisibility}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Make roadmap {visibility}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {visibility === 'public'
-                  ? 'Anyone will be able to find, view, and fork this roadmap.'
-                  : 'Only you will be able to view this roadmap. Existing forks will remain available to their owners.'}{' '}
-                This will save all draft changes.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  setConfirmVisibility(false)
-                  void save()
-                }}
-              >
-                Save as {visibility}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
         <AlertDialog
           open={confirmation !== null}
           onOpenChange={(open) => {

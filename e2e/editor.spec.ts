@@ -108,6 +108,7 @@ for (const width of [1440, 320]) {
       .getByLabel('Description')
       .fill('A roadmap authored in the editor.')
     await details.getByRole('button', { name: 'Public', exact: true }).click()
+    await page.getByRole('button', { name: 'Make public' }).click()
     await details.getByLabel('Tags').click()
     await page.getByRole('option', { name: 'typescript', exact: true }).click()
     await details.getByRole('button', { name: 'Create roadmap' }).click()

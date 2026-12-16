@@ -34,19 +34,20 @@ async function changeVisibility(
   )
   expect(editBounds.height).toEqual(readBounds.height)
   await details.click()
-  await page.getByRole('button', { name: visibility, exact: true }).click()
-  await page.getByRole('button', { name: 'Apply details' }).click()
-  const save = actions.getByRole('button', { name: 'Save roadmap' })
-  await save.click()
+  const option = page.getByRole('button', { name: visibility, exact: true })
+  await option.click()
   const dialog = page.getByRole('alertdialog', {
     name: `Make roadmap ${visibility.toLowerCase()}?`,
   })
   await dialog.getByRole('button', { name: 'Cancel' }).click()
-  await expect(save).toBeEnabled()
-  await save.click()
+  await expect(option).toHaveAttribute('aria-pressed', 'false')
+  await option.click()
   await dialog
-    .getByRole('button', { name: `Save as ${visibility.toLowerCase()}` })
+    .getByRole('button', { name: `Make ${visibility.toLowerCase()}` })
     .click()
+  await expect(option).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Apply details' }).click()
+  await actions.getByRole('button', { name: 'Save roadmap' }).click()
   await expect(page).toHaveURL(url)
   if (started) {
     await expect(
