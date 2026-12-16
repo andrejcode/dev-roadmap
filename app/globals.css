@@ -201,6 +201,17 @@
     --roadmap-scale-x: 0.6875;
     --roadmap-scale-y: 0.875;
 
+    @media (width < 40rem) {
+      &[data-editing='false'] {
+        --roadmap-scale-x: 0.4375;
+        --roadmap-scale-y: 0.75;
+
+        @media (width >= 22.5rem) {
+          --roadmap-scale-x: 0.5;
+        }
+      }
+    }
+
     @media (width >= 40rem) {
       --roadmap-scale-x: 0.875;
       --roadmap-scale-y: 1;

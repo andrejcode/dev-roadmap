@@ -21,6 +21,11 @@ async function changeVisibility(
     page.getByRole('combobox', { name: 'Visibility', exact: true }),
   ).toHaveCount(0)
   const actions = page.getByRole('group', { name: 'Roadmap actions' })
+  if (page.viewportSize()!.width < 640) {
+    await page
+      .getByRole('button', { name: 'Roadmap details', expanded: false })
+      .click()
+  }
   const readBounds = (await actions.boundingBox())!
   await actions.getByRole('link', { name: 'Edit roadmap' }).click()
   if (started) {
@@ -74,7 +79,15 @@ for (const viewport of [
         })
         .locator('..')
       const tags = titleRow.locator('[data-slot="badge"]')
+      const toggle = target.getByRole('button', { name: 'Roadmap details' })
+      if (viewport.width < 640) {
+        await expect(tags.getByText('frontend', { exact: true })).toBeHidden()
+        await toggle.click()
+      }
       await expect(tags.getByText('frontend', { exact: true })).toBeVisible()
+      await expect(
+        target.locator('[data-roadmap-chrome] p').first(),
+      ).toBeVisible()
       const titleBounds = (await titleRow.boundingBox())!
       const tagBounds = (await tags
         .getByText('frontend', { exact: true })
@@ -99,6 +112,9 @@ for (const viewport of [
       const bounds = (await actions.boundingBox())!
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
       expect(bounds.height).toBeLessThanOrEqual(44)
+      if (viewport.width < 640) {
+        await toggle.click()
+      }
     }
     await page.goto('/roadmaps')
     const search = page.getByLabel('Search roadmaps')
@@ -327,7 +343,9 @@ for (const viewport of [
       .getByRole('link', { name: 'Forked from Dev Roadmap', exact: true })
       .locator('..')
       .locator('..')
-    await expect(attributionRow.locator('p')).toBeVisible()
+    await expect(attributionRow.locator('p')).toBeVisible({
+      visible: viewport.width >= 640,
+    })
     await expect(
       attributionRow.getByText('By Test Learner', { exact: true }),
     ).toBeVisible()

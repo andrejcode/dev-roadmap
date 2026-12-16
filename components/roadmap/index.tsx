@@ -51,7 +51,7 @@ export function Roadmap({
   const [resetOpen, setResetOpen] = useState(false)
 
   return (
-    <div className="flex min-h-112 min-w-0 flex-1 flex-col px-4 pb-4 sm:min-h-0 sm:px-6 sm:pb-6">
+    <div className="flex min-h-112 min-w-0 flex-1 flex-col px-4 pb-2 sm:min-h-0 sm:px-6 sm:pb-6">
       <RoadmapHeader
         roadmap={roadmap}
         visibility={visibility}
@@ -70,7 +70,7 @@ export function Roadmap({
         }
       >
         {canLearn && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 sm:pt-1">
             <Badge
               variant={summary.status === 'completed' ? 'default' : 'secondary'}
             >
@@ -138,7 +138,10 @@ export function Roadmap({
           />
         )}
         {progress.started && (
-          <p className="text-xs text-muted-foreground" aria-live="polite">
+          <p
+            className="text-xs text-muted-foreground max-sm:group-data-[collapsed=true]/header:hidden"
+            aria-live="polite"
+          >
             {summary.completed} of {roadmap.nodes.length} topics completed
             {' · '}
             {summary.requiredCompleted} of {summary.requiredTotal} required

@@ -83,12 +83,12 @@ export function RoadmapNodeCard({
           } as CSSProperties
         }
       >
-        <h2 className="size-full min-w-0 text-lg leading-tight font-medium wrap-anywhere">
+        <h2 className="size-full min-w-0 text-[13px] leading-tight font-medium wrap-anywhere min-[22.5rem]:text-sm sm:text-lg">
           <SheetTrigger
             disabled={disabled}
             title={`${node.title}: ${STATUS_LABELS[status]}`}
             aria-label={node.title}
-            className="relative flex size-full scroll-m-3 cursor-pointer items-center justify-center rounded-lg px-6 py-1 text-center transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:py-2"
+            className="relative flex size-full scroll-m-3 cursor-pointer items-center justify-center rounded-lg px-1.5 py-1 text-center transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-6 sm:py-2"
           >
             <span className="line-clamp-2 min-w-0 max-w-full">
               {node.title}

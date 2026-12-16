@@ -122,7 +122,7 @@ export function RoadmapCanvas({
       <div
         role="group"
         aria-label="Roadmap zoom controls"
-        className="flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1"
+        className="flex shrink-0 items-center justify-center gap-1 border-b px-2 sm:justify-end sm:py-1"
       >
         <Button
           variant="ghost"
@@ -186,6 +186,7 @@ export function RoadmapCanvas({
       >
         <div
           ref={canvasRef}
+          data-editing={Boolean(editor)}
           className="roadmap-canvas relative m-auto shrink-0"
           style={{
             width: `calc(${layout.width}px * var(--roadmap-scale-x))`,

@@ -400,8 +400,8 @@ test('resizes roadmap cards with the viewport while keeping labels readable', as
   for (const viewport of [
     { width: 1440, height: 900, nodeWidth: 256, nodeHeight: 64 },
     { width: 768, height: 1024, nodeWidth: 224, nodeHeight: 64 },
-    { width: 390, height: 844, nodeWidth: 176, nodeHeight: 56 },
-    { width: 320, height: 568, nodeWidth: 176, nodeHeight: 56 },
+    { width: 390, height: 844, nodeWidth: 128, nodeHeight: 48 },
+    { width: 320, height: 568, nodeWidth: 112, nodeHeight: 48 },
     { width: 1440, height: 900, nodeWidth: 256, nodeHeight: 64 },
   ]) {
     await page.setViewportSize({
@@ -431,12 +431,48 @@ test('resizes roadmap cards with the viewport while keeping labels readable', as
       expect(card.height).toBe(viewport.nodeHeight)
       expect(card.triggerHeight).toBeGreaterThanOrEqual(44)
       expect(card.labelFits).toBe(true)
-      expect(card.fontSize).toBe('18px')
+      expect(card.fontSize).toBe(
+        viewport.width < 360 ? '13px' : viewport.width < 640 ? '14px' : '18px',
+      )
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(viewport.width)
   }
+})
+
+test('shows two columns at 100% with owner controls tucked away on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await signInAndFork(page, 'backend')
+  await page.getByRole('button', { name: 'Start learning' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Reset progress' }),
+  ).toBeEnabled()
+  const actions = page.getByRole('group', { name: 'Roadmap actions' })
+  await expect(actions).toBeHidden()
+  await expect(page.getByLabel('Zoom level')).toHaveText('100%')
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 667 })
+    for (const name of [
+      'Git & Tooling',
+      'HTTP & Networking',
+      'Node.js & TypeScript',
+      'API Design',
+      'Validation & Errors',
+    ]) {
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toBeInViewport({ ratio: 1 })
+    }
+  }
+  const details = page.getByRole('button', { name: 'Roadmap details' })
+  await details.click()
+  await expect(actions).toBeVisible()
+  await expect(page.getByText(/topics completed/)).toBeVisible()
+  await details.click()
+  await expect(page.getByText(/topics completed/)).toBeHidden()
 })
 
 for (const viewport of [

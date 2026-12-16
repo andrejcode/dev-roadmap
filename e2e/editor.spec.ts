@@ -1,8 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { createLearner, signInAndFork } from './auth'
 
 for (const width of [1440, 320]) {
+  async function showOwnerActions(page: Page) {
+    if (width < 640) {
+      await page.getByRole('button', { name: 'Roadmap details' }).click()
+    }
+  }
+
   test(`deletes only owned roadmaps and preserves forks at ${width}px`, async ({
     page,
     browser,
@@ -42,6 +48,7 @@ for (const width of [1440, 320]) {
         ).status(),
       ).toBe(404)
       await page.reload()
+      await showOwnerActions(page)
       await page.getByRole('button', { name: 'Delete roadmap' }).click()
       let confirmation = page.getByRole('alertdialog')
       await expect(confirmation).toContainText(
@@ -192,6 +199,7 @@ for (const width of [1440, 320]) {
     })
     await expect(reader.locator('strong')).toHaveText('Read this first.')
     await reader.getByRole('button', { name: 'Close', exact: true }).click()
+    await showOwnerActions(page)
     await page.getByRole('link', { name: 'Edit roadmap', exact: true }).click()
     await page
       .getByRole('button', { name: 'Edit topic: Optional branch', exact: true })
@@ -234,6 +242,7 @@ for (const width of [1440, 320]) {
       data: { action: 'node', nodeId: 'html', status: 'completed' },
     })
     await page.reload()
+    await showOwnerActions(page)
     await page.getByRole('link', { name: 'Edit roadmap', exact: true }).click()
     await page
       .getByRole('alertdialog')
@@ -243,6 +252,7 @@ for (const width of [1440, 320]) {
     expect(
       await (await page.request.get(`/api/roadmaps/${id}`)).json(),
     ).toMatchObject({ started: true, nodes: { html: 'completed' } })
+    await showOwnerActions(page)
     await page.getByRole('link', { name: 'Edit roadmap', exact: true }).click()
     await page
       .getByRole('alertdialog')
@@ -266,6 +276,7 @@ for (const width of [1440, 320]) {
     expect(
       await (await page.request.get(`/api/roadmaps/${id}`)).json(),
     ).toMatchObject({ started: true, nodes: { html: 'completed' } })
+    await showOwnerActions(page)
     await page.getByRole('link', { name: 'Edit roadmap', exact: true }).click()
     await page
       .getByRole('alertdialog')
